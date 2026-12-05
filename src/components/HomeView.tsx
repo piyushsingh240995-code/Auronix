@@ -64,29 +64,28 @@ function HorizontalShelf({
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const scrollBy = (dir: -1 | 1) => {
-    scrollRef.current?.scrollBy({ left: dir * 640, behavior: 'smooth' });
+    scrollRef.current?.scrollBy({ left: dir * 680, behavior: 'smooth' });
   };
 
   return (
-    <section className="space-y-3.5">
-      <div className="flex items-end justify-between gap-4">
+    <section className="space-y-4">
+      <div className="flex items-end justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.07] pb-2.5">
         <div>
           {strapline && (
             <p className="text-xs font-medium text-slate-500 dark:text-neutral-400 mb-0.5">
               {strapline}
             </p>
           )}
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1">
-            <span>{title}</span>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-neutral-500" />
+          <h2 className="text-[21px] font-bold text-slate-900 dark:text-white tracking-tight">
+            {title}
           </h2>
         </div>
 
-        <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+        <div className="hidden sm:flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => scrollBy(-1)}
-            className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.14] flex items-center justify-center text-slate-600 dark:text-neutral-300 transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-md hover:bg-black/[0.06] dark:hover:bg-white/[0.09] flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             aria-label={`Scroll ${title} left`}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -94,7 +93,7 @@ function HorizontalShelf({
           <button
             type="button"
             onClick={() => scrollBy(1)}
-            className="w-8 h-8 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/10 dark:hover:bg-white/[0.14] flex items-center justify-center text-slate-600 dark:text-neutral-300 transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-md hover:bg-black/[0.06] dark:hover:bg-white/[0.09] flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             aria-label={`Scroll ${title} right`}
           >
             <ChevronRight className="w-4 h-4" />
@@ -111,17 +110,21 @@ function HorizontalShelf({
             key={item.id}
             type="button"
             onClick={() => onCardClick(item)}
-            className="group w-40 sm:w-48 shrink-0 text-left snap-start cursor-pointer focus-visible:outline-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+            className="group w-40 sm:w-[188px] shrink-0 text-left snap-start cursor-pointer focus-visible:outline-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
           >
-            <div className="relative aspect-square mb-2.5 overflow-hidden rounded-2xl shadow-lg shadow-black/15 dark:shadow-black/50 ring-1 ring-inset ring-black/10 dark:ring-white/[0.09]">
+            <div
+              className={`relative aspect-square mb-2.5 overflow-hidden ${
+                item.kind === 'artist' ? 'rounded-full' : 'rounded-[12px]'
+              } shadow-[0_10px_28px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.52)] ring-1 ring-inset ring-black/10 dark:ring-white/10`}
+            >
               <CoverArt
                 src={item.thumbnail}
                 alt={item.title}
-                className="w-full h-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
-                roundedClass={item.kind === 'artist' ? 'rounded-full' : 'rounded-2xl'}
+                className="w-full h-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.05]"
+                roundedClass={item.kind === 'artist' ? 'rounded-full' : 'rounded-[12px]'}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
-              <div className="absolute right-3 bottom-3 w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl hover:bg-[#FA243C] text-white flex items-center justify-center shadow-xl ring-1 ring-white/30 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+              <div className="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full bg-white/25 backdrop-blur-xl hover:bg-[#FA243C] text-white flex items-center justify-center shadow-lg ring-1 ring-white/30 opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
                 <Play className="w-4 h-4 fill-current ml-0.5" />
               </div>
             </div>
@@ -224,7 +227,6 @@ export function HomeView({
     }
   };
 
-  // Real high-res spotlight items from live YouTube Music feed (zero AI images)
   const spotlightCards = useMemo(() => {
     const picked: BrowseCardItem[] = [];
     const seen = new Set<string>();
@@ -247,7 +249,6 @@ export function HomeView({
     return picked;
   }, [sections]);
 
-  // Subtle auto-rotate spotlight hero every 9s if user hasn't switched moods
   useEffect(() => {
     if (spotlightCards.length <= 1 || activeMood !== 'all') return;
     const timer = window.setInterval(() => {
@@ -260,10 +261,10 @@ export function HomeView({
   const editorialCards = spotlightCards.slice(0, 3);
 
   return (
-    <div className="space-y-10 pb-10">
-      {/* Apple Music Segmented Header & Mood Pills */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+    <div className="space-y-11 pb-12">
+      {/* Apple Music Segmented Mood Control Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.07] pb-4">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.06] overflow-x-auto no-scrollbar max-w-full">
           {MOOD_TABS.map((mood) => {
             const isActive = activeMood === mood.id;
             return (
@@ -271,10 +272,10 @@ export function HomeView({
                 key={mood.id}
                 type="button"
                 onClick={() => handleSelectMood(mood)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-[#FA243C] text-white shadow-lg shadow-[#FA243C]/25'
-                    : 'bg-black/[0.05] dark:bg-white/[0.07] text-slate-700 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/[0.13]'
+                    ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {mood.label}
@@ -283,41 +284,41 @@ export function HomeView({
           })}
         </div>
 
-        <span className="text-xs font-medium text-slate-400 dark:text-neutral-500 shrink-0 hidden md:inline">
-          Region · {region}
+        <span className="text-xs font-medium text-slate-500 dark:text-neutral-400 shrink-0 hidden md:inline">
+          Catalog · {region}
         </span>
       </div>
 
       {/* Mood Filtered View */}
       {activeMood !== 'all' && (
-        <div className="space-y-8">
+        <div className="space-y-9">
           {moodLoading ? (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-14 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+                <div key={i} className="h-14 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
               ))}
             </div>
           ) : moodData ? (
             <>
               {moodData.songs.length > 0 && (
-                <section className="space-y-3.5">
-                  <div className="flex items-baseline justify-between">
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                <section className="space-y-4">
+                  <div className="flex items-baseline justify-between border-b border-black/[0.06] dark:border-white/[0.07] pb-2.5">
+                    <h2 className="text-[21px] font-bold text-slate-900 dark:text-white tracking-tight">
                       {MOOD_TABS.find((m) => m.id === activeMood)?.label} Songs
                     </h2>
                     <button
                       type="button"
                       onClick={() => onPlayTrack(moodData.songs[0], moodData.songs)}
-                      className="text-xs font-semibold text-[#FA243C] hover:opacity-80 cursor-pointer"
+                      className="text-xs font-semibold text-[#FA243C] hover:opacity-80 cursor-pointer whitespace-nowrap"
                     >
                       Play All
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 divide-y md:divide-y-0 divide-black/[0.05] dark:divide-white/[0.06]">
                     {moodData.songs.slice(0, 12).map((track) => (
                       <div
                         key={track.videoId}
-                        className="rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/[0.04] dark:border-white/[0.06] overflow-hidden"
+                        className="border-b border-black/[0.05] dark:border-white/[0.06]"
                       >
                         <TrackRow
                           track={track}
@@ -351,20 +352,20 @@ export function HomeView({
         </div>
       )}
 
-      {/* Flagship Listen Now Home Stage */}
+      {/* Flagship Listen Now Editorial Stage */}
       {activeMood === 'all' && (
         <>
           {loading && (
-            <div className="space-y-9">
-              <div className="h-[300px] sm:h-[340px] rounded-3xl bg-black/[0.05] dark:bg-white/[0.06] animate-pulse" />
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-10">
+              <div className="h-[300px] sm:h-[340px] rounded-2xl bg-black/[0.05] dark:bg-white/[0.06] animate-pulse" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-64 rounded-2xl bg-black/[0.05] dark:bg-white/[0.05] animate-pulse" />
+                  <div key={i} className="h-60 rounded-2xl bg-black/[0.05] dark:bg-white/[0.05] animate-pulse" />
                 ))}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {Array.from({ length: 9 }).map((_, idx) => (
-                  <div key={idx} className="h-16 rounded-2xl bg-black/[0.04] dark:bg-white/[0.04] animate-pulse" />
+                  <div key={idx} className="h-14 rounded-xl bg-black/[0.04] dark:bg-white/[0.04] animate-pulse" />
                 ))}
               </div>
             </div>
@@ -381,7 +382,7 @@ export function HomeView({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:opacity-90 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
@@ -389,66 +390,71 @@ export function HomeView({
             </div>
           )}
 
-          {/* Cinematic Full-Bleed Apple Music Hero Stage */}
+          {/* Editorial Apple Music Listen Now Hero */}
           {!loading && activeHero && (
-            <section className="relative overflow-hidden rounded-3xl min-h-[280px] sm:min-h-[340px] bg-neutral-950 border border-black/10 dark:border-white/[0.1] shadow-[0_28px_80px_rgba(0,0,0,0.35)] dark:shadow-[0_32px_90px_rgba(0,0,0,0.65)]">
-              {/* Dynamic Ambient Artwork Color Bloom */}
+            <section className="relative overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_24px_70px_rgba(0,0,0,0.3)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-black/10 dark:ring-white/[0.09]">
               <img
                 src={activeHero.thumbnail}
                 alt=""
                 aria-hidden="true"
                 referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover animate-ambient-drift blur-[95px] opacity-65 saturate-200"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover animate-ambient-drift blur-[90px] opacity-65 saturate-200"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/35" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/88 via-black/62 to-black/30" />
 
-              <div className="relative z-10 p-6 sm:p-10 h-full flex flex-col md:flex-row md:items-center justify-between gap-8">
+              <div className="relative z-10 p-6 sm:p-10 min-h-[280px] sm:min-h-[330px] flex flex-col md:flex-row md:items-center justify-between gap-8">
                 <div className="space-y-4 max-w-xl">
-                  <p className="text-xs font-semibold text-[#FA243C] tracking-wide">
+                  <p className="text-xs font-semibold text-[#FA243C]">
                     {activeHero.kind === 'album' ? 'Featured Album' : 'Featured Spotlight'}
                   </p>
-                  <h1 className="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-[1.08] text-balance">
+                  <h1 className="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-[1.07] text-balance">
                     {activeHero.title}
                   </h1>
-                  <p className="text-sm sm:text-base text-white/75 line-clamp-2">
-                    {activeHero.subtitle || 'Full-length high-resolution audio & synced lyrics'}
+                  <p className="text-sm sm:text-base text-white/75 line-clamp-2 max-w-lg">
+                    {activeHero.subtitle || 'Full-length high-resolution playback with synced lyrics'}
                   </p>
 
-                  <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <div className="pt-2 flex flex-wrap items-center gap-4">
                     <button
                       type="button"
                       onClick={() => onCardClick(activeHero)}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FA243C] hover:brightness-110 text-white text-sm font-semibold shadow-xl shadow-[#FA243C]/35 transition-all cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#FA243C] hover:brightness-110 text-white text-sm font-semibold shadow-lg shadow-[#FA243C]/30 transition-all cursor-pointer whitespace-nowrap"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>Listen Now</span>
                     </button>
 
                     {spotlightCards.length > 1 && (
-                      <div className="flex items-center gap-1.5 pl-1">
-                        {spotlightCards.slice(0, 4).map((card, i) => (
-                          <button
-                            key={card.id}
-                            type="button"
-                            onClick={() => setHeroIndex(i)}
-                            className={`h-2 rounded-full transition-all cursor-pointer ${
-                              heroIndex % Math.min(4, spotlightCards.length) === i
-                                ? 'w-7 bg-white'
-                                : 'w-2 bg-white/35 hover:bg-white/60'
-                            }`}
-                            aria-label={`Spotlight ${card.title}`}
-                          />
-                        ))}
+                      <div className="flex items-center gap-2">
+                        {spotlightCards.slice(0, 4).map((card, i) => {
+                          const selected = heroIndex % Math.min(4, spotlightCards.length) === i;
+                          return (
+                            <button
+                              key={card.id}
+                              type="button"
+                              onClick={() => setHeroIndex(i)}
+                              className={`w-9 h-9 rounded-lg overflow-hidden transition-all cursor-pointer ring-2 ${
+                                selected
+                                  ? 'ring-white scale-105 opacity-100'
+                                  : 'ring-white/25 opacity-55 hover:opacity-90'
+                              }`}
+                              aria-label={`Spotlight ${card.title}`}
+                              title={card.title}
+                            >
+                              <CoverArt src={card.thumbnail} alt={card.title} className="w-full h-full" roundedClass="rounded-none" />
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Floating Framed Artwork */}
+                {/* Crisp Framed Showcase Artwork */}
                 <button
                   type="button"
                   onClick={() => onCardClick(activeHero)}
-                  className="group relative self-center md:self-auto w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 shrink-0 rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.7)] ring-1 ring-white/25 cursor-pointer"
+                  className="group relative self-center md:self-auto w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 shrink-0 rounded-2xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.65)] ring-1 ring-white/20 cursor-pointer"
                 >
                   <CoverArt
                     src={activeHero.thumbnail}
@@ -466,19 +472,24 @@ export function HomeView({
             </section>
           )}
 
-          {/* Apple Music Top Picks for You (3 Showcase Cards with Frosted Glass Footers) */}
+          {/* Top Picks Editorial Grid (Smooth Measured Gradient Scrim — Clean Uncut Artwork) */}
           {!loading && editorialCards.length > 0 && (
-            <section className="space-y-3.5">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Top Picks for You
-              </h2>
+            <section className="space-y-4">
+              <div className="border-b border-black/[0.06] dark:border-white/[0.07] pb-2.5">
+                <p className="text-xs font-medium text-slate-500 dark:text-neutral-400 mb-0.5">
+                  Handpicked Releases
+                </p>
+                <h2 className="text-[21px] font-bold text-slate-900 dark:text-white tracking-tight">
+                  Top Picks for You
+                </h2>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {editorialCards.map((card) => (
                   <button
                     key={card.id}
                     type="button"
                     onClick={() => onCardClick(card)}
-                    className="group relative w-full overflow-hidden rounded-2xl aspect-[16/11] bg-neutral-900 text-left cursor-pointer shadow-lg shadow-black/15 dark:shadow-black/50 ring-1 ring-inset ring-black/10 dark:ring-white/10 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+                    className="group relative w-full overflow-hidden rounded-2xl aspect-[16/10] bg-neutral-900 text-left cursor-pointer shadow-[0_12px_32px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-black/10 dark:ring-white/10 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
                   >
                     <CoverArt
                       src={card.thumbnail}
@@ -486,19 +497,20 @@ export function HomeView({
                       className="w-full h-full transition-transform duration-500 group-hover:scale-105"
                       roundedClass="rounded-none"
                     />
-                    <div className="absolute inset-x-0 bottom-0 p-4 bg-black/55 backdrop-blur-2xl border-t border-white/15 flex items-center justify-between gap-3">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex items-end justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-white/70">
+                        <p className="text-[11px] font-medium text-white/75">
                           {card.kind === 'album' ? 'Featured Album' : 'Curated Playlist'}
                         </p>
-                        <h3 className="text-[15px] font-bold text-white truncate mt-0.5">
+                        <h3 className="text-base font-bold text-white truncate mt-0.5 leading-snug">
                           {card.title}
                         </h3>
-                        <p className="text-xs text-white/75 truncate">
+                        <p className="text-xs text-white/75 truncate mt-0.5">
                           {card.subtitle || 'Listen Now'}
                         </p>
                       </div>
-                      <div className="w-9 h-9 rounded-full bg-white/20 group-hover:bg-[#FA243C] text-white flex items-center justify-center shrink-0 transition-colors shadow-lg">
+                      <div className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-xl group-hover:bg-[#FA243C] text-white flex items-center justify-center shrink-0 transition-colors shadow-lg">
                         <Play className="w-4 h-4 fill-current ml-0.5" />
                       </div>
                     </div>
@@ -508,45 +520,50 @@ export function HomeView({
             </section>
           )}
 
-          {/* Your Playlists Shelf — Visible on Home at All Times */}
-          <section className="space-y-3.5">
-            <div className="flex items-center justify-between">
+          {/* Your Playlists Shelf */}
+          <section className="space-y-4">
+            <div className="flex items-end justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.07] pb-2.5">
               <button
                 type="button"
                 onClick={onOpenLibrary}
-                className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1 hover:opacity-80 cursor-pointer"
+                className="text-left group cursor-pointer"
               >
-                <span>Your Playlists</span>
-                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-neutral-500" />
+                <p className="text-xs font-medium text-slate-500 dark:text-neutral-400 mb-0.5">
+                  Personal Library
+                </p>
+                <h2 className="text-[21px] font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1 group-hover:text-[#FA243C] transition-colors">
+                  <span>Your Playlists</span>
+                  <ChevronRight className="w-4 h-4 opacity-50" />
+                </h2>
               </button>
               <button
                 type="button"
                 onClick={onOpenNewPlaylist}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FA243C]/10 hover:bg-[#FA243C] text-[#FA243C] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] hover:bg-[#FA243C] text-slate-800 dark:text-white hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New Playlist</span>
               </button>
             </div>
 
-            <div className="flex gap-4 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex gap-5 overflow-x-auto no-scrollbar pb-1">
               {userPlaylists.map((pl) => (
                 <button
                   key={pl.id}
                   type="button"
                   onClick={() => onOpenUserPlaylist(pl.id)}
-                  className="group w-40 sm:w-44 shrink-0 text-left cursor-pointer transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+                  className="group w-40 sm:w-[176px] shrink-0 text-left cursor-pointer transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
                 >
-                  <div className="relative aspect-square mb-2.5 overflow-hidden rounded-2xl shadow-lg shadow-black/15 dark:shadow-black/50 ring-1 ring-inset ring-black/10 dark:ring-white/[0.09]">
+                  <div className="relative aspect-square mb-2.5 overflow-hidden rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.52)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                     <PlaylistShelfCover playlist={pl} />
-                    <div className="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full bg-black/55 backdrop-blur-xl group-hover:bg-[#FA243C] text-white flex items-center justify-center shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+                    <div className="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full bg-white/25 backdrop-blur-xl group-hover:bg-[#FA243C] text-white flex items-center justify-center shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
                       <Play className="w-4 h-4 fill-current ml-0.5" />
                     </div>
                   </div>
                   <h3 className="text-[13.5px] font-semibold text-slate-900 dark:text-white truncate">
                     {pl.name}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                  <p className="text-xs text-slate-500 dark:text-neutral-400 truncate mt-0.5">
                     {pl.tracks.length} {pl.tracks.length === 1 ? 'song' : 'songs'}
                   </p>
                 </button>
@@ -555,10 +572,10 @@ export function HomeView({
               <button
                 type="button"
                 onClick={onOpenNewPlaylist}
-                className="group w-40 sm:w-44 shrink-0 text-left cursor-pointer"
+                className="group w-40 sm:w-[176px] shrink-0 text-left cursor-pointer"
               >
-                <div className="aspect-square mb-2.5 rounded-2xl border border-dashed border-slate-300 dark:border-white/20 bg-black/[0.025] dark:bg-white/[0.03] group-hover:border-[#FA243C] flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-neutral-400 group-hover:text-[#FA243C] transition-colors">
-                  <Plus className="w-8 h-8" />
+                <div className="aspect-square mb-2.5 rounded-[12px] border border-dashed border-slate-300 dark:border-white/20 bg-black/[0.02] dark:bg-white/[0.03] group-hover:border-[#FA243C] flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-neutral-400 group-hover:text-[#FA243C] transition-colors">
+                  <Plus className="w-7 h-7" />
                   <span className="text-xs font-semibold">New Playlist</span>
                 </div>
               </button>
@@ -583,15 +600,15 @@ export function HomeView({
                   }));
 
                 return (
-                  <section key={section.id} className="space-y-3.5">
-                    <div className="flex items-end justify-between">
+                  <section key={section.id} className="space-y-4">
+                    <div className="flex items-end justify-between border-b border-black/[0.06] dark:border-white/[0.07] pb-2.5">
                       <div>
                         {section.strapline && (
                           <p className="text-xs font-medium text-slate-500 dark:text-neutral-400 mb-0.5">
                             {section.strapline}
                           </p>
                         )}
-                        <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                        <h2 className="text-[21px] font-bold text-slate-900 dark:text-white tracking-tight">
                           {section.title}
                         </h2>
                       </div>
@@ -599,18 +616,18 @@ export function HomeView({
                         <button
                           type="button"
                           onClick={() => onPlayTrack(tracks[0], tracks)}
-                          className="text-xs font-semibold text-[#FA243C] hover:opacity-80 cursor-pointer"
+                          className="text-xs font-semibold text-[#FA243C] hover:opacity-80 cursor-pointer whitespace-nowrap"
                         >
                           Play All
                         </button>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6">
                       {tracks.map((track) => (
                         <div
                           key={track.videoId}
-                          className="rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border border-black/[0.04] dark:border-white/[0.06] transition-colors overflow-hidden"
+                          className="border-b border-black/[0.05] dark:border-white/[0.06]"
                         >
                           <TrackRow
                             track={track}

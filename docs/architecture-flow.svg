@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-label="RonzaiMusic Architecture Flow">
+  <defs>
+    <linearGradient id="cardDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#191920" />
+      <stop offset="100%" stop-color="#111116" />
+    </linearGradient>
+    <linearGradient id="accentBox" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FA243C" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FA243C" stop-opacity="0.06" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="280" rx="16" fill="#0D0D11" stroke="#ffffff" stroke-opacity="0.08" />
+
+  <!-- Animated connector lines -->
+  <line x1="275" y1="140" x2="365" y2="140" stroke="#FA243C" stroke-width="2" stroke-dasharray="6 6">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1s" repeatCount="indefinite" />
+  </line>
+  <line x1="605" y1="100" x2="700" y2="62" stroke="#FA243C" stroke-width="2" stroke-dasharray="6 6">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1.1s" repeatCount="indefinite" />
+  </line>
+  <line x1="605" y1="140" x2="700" y2="140" stroke="#FA243C" stroke-width="2" stroke-dasharray="6 6">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="0.9s" repeatCount="indefinite" />
+  </line>
+  <line x1="605" y1="180" x2="700" y2="218" stroke="#FA243C" stroke-width="2" stroke-dasharray="6 6">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1.2s" repeatCount="indefinite" />
+  </line>
+  <line x1="940" y1="140" x2="1005" y2="140" stroke="#10B981" stroke-width="2" stroke-dasharray="6 6">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1s" repeatCount="indefinite" />
+  </line>
+
+  <!-- Node 1: Frontend Client -->
+  <g transform="translate(35, 65)">
+    <rect width="240" height="150" rx="14" fill="url(#cardDark)" stroke="#ffffff" stroke-opacity="0.12" />
+    <text x="20" y="34" fill="#FA243C" font-family="sans-serif" font-size="12" font-weight="700">FRONTEND CLIENT</text>
+    <text x="20" y="60" fill="#FFFFFF" font-family="sans-serif" font-size="17" font-weight="700">React 19 + Tailwind v4</text>
+    <text x="20" y="88" fill="#A1A1AA" font-family="sans-serif" font-size="12">· Apple Music Frosted UI</text>
+    <text x="20" y="108" fill="#A1A1AA" font-family="sans-serif" font-size="12">· YouTube IFrame + Local Player</text>
+    <text x="20" y="128" fill="#A1A1AA" font-family="sans-serif" font-size="12">· Playlists &amp; Equalizer State</text>
+  </g>
+
+  <!-- Node 2: Express Core Server -->
+  <g transform="translate(365, 65)">
+    <rect width="240" height="150" rx="14" fill="url(#accentBox)" stroke="#FA243C" stroke-opacity="0.45" />
+    <text x="20" y="34" fill="#FA243C" font-family="sans-serif" font-size="12" font-weight="700">API GATEWAY</text>
+    <text x="20" y="60" fill="#FFFFFF" font-family="sans-serif" font-size="17" font-weight="700">Express + Zod (server.ts)</text>
+    <text x="20" y="88" fill="#E4E4E7" font-family="sans-serif" font-size="12">· /api/music/* Endpoints</text>
+    <text x="20" y="108" fill="#E4E4E7" font-family="sans-serif" font-size="12">· Artwork Proxy (/api/image)</text>
+    <text x="20" y="128" fill="#E4E4E7" font-family="sans-serif" font-size="12">· Strict Track Verification</text>
+  </g>
+
+  <!-- Node 3A: kotlinYtmusicScraper Core -->
+  <g transform="translate(700, 22)">
+    <rect width="240" height="72" rx="12" fill="url(#cardDark)" stroke="#ffffff" stroke-opacity="0.12" />
+    <text x="16" y="28" fill="#FA243C" font-family="sans-serif" font-size="11" font-weight="700">SCRAPER &amp; DISCOVERY</text>
+    <text x="16" y="50" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="700">kotlinYtmusicScraper + youtubei.js</text>
+  </g>
+
+  <!-- Node 3B: yt-dlp + FFmpeg -->
+  <g transform="translate(700, 104)">
+    <rect width="240" height="72" rx="12" fill="url(#cardDark)" stroke="#ffffff" stroke-opacity="0.12" />
+    <text x="16" y="28" fill="#10B981" font-family="sans-serif" font-size="11" font-weight="700">LOSSLESS TRANSCODER</text>
+    <text x="16" y="50" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="700">yt-dlp + FFmpeg (FLAC/M4A/MP3/MP4)</text>
+  </g>
+
+  <!-- Node 3C: Lyrics & SponsorBlock -->
+  <g transform="translate(700, 186)">
+    <rect width="240" height="72" rx="12" fill="url(#cardDark)" stroke="#ffffff" stroke-opacity="0.12" />
+    <text x="16" y="28" fill="#60A5FA" font-family="sans-serif" font-size="11" font-weight="700">SYNC &amp; STREAM INTELLIGENCE</text>
+    <text x="16" y="50" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="700">LRCLIB Synced Lyrics + SponsorBlock</text>
+  </g>
+
+  <!-- Node 4: Offline Vault -->
+  <g transform="translate(1005, 85)">
+    <rect width="160" height="110" rx="14" fill="url(#cardDark)" stroke="#10B981" stroke-opacity="0.45" />
+    <text x="16" y="34" fill="#10B981" font-family="sans-serif" font-size="11" font-weight="700">OFFLINE VAULT</text>
+    <text x="16" y="58" fill="#FFFFFF" font-family="sans-serif" font-size="15" font-weight="700">IndexedDB</text>
+    <text x="16" y="80" fill="#A1A1AA" font-family="sans-serif" font-size="11">ronzai_downloads_v1</text>
+    <text x="16" y="96" fill="#A1A1AA" font-family="sans-serif" font-size="11">+ Disk Save</text>
+  </g>
+</svg>

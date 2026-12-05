@@ -37,12 +37,12 @@ export function TrackRow({
 
   return (
     <div
-      className={`group flex items-center gap-3 px-3 py-2 rounded-[10px] transition-colors duration-150 ${
+      className={`group flex items-center gap-3.5 px-3 py-2 rounded-[10px] transition-colors duration-150 ${
         isCurrent
           ? 'bg-[#FA243C]/10 dark:bg-white/[0.09]'
           : !compact
-            ? 'odd:bg-black/[0.018] dark:odd:bg-white/[0.022] hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
-            : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+            ? 'odd:bg-black/[0.014] dark:odd:bg-white/[0.018] hover:bg-black/[0.045] dark:hover:bg-white/[0.065]'
+            : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.055]'
       }`}
     >
       {typeof index === 'number' && !compact && (
@@ -88,7 +88,7 @@ export function TrackRow({
           roundedClass="rounded-[8px]"
         />
         <div
-          className={`absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity ${
+          className={`absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${
             isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
           }`}
         >
@@ -145,7 +145,7 @@ export function TrackRow({
         <button
           type="button"
           onClick={() => onToggleLike(track)}
-          className={`min-w-[34px] min-h-[34px] flex items-center justify-center rounded-full transition-all cursor-pointer ${
+          className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg transition-all cursor-pointer ${
             isLiked
               ? 'text-[#FA243C]'
               : 'text-slate-400 hover:text-slate-900 dark:hover:text-white opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'
@@ -158,7 +158,7 @@ export function TrackRow({
         <button
           type="button"
           onClick={() => onDownload(track)}
-          className={`min-w-[34px] min-h-[34px] flex items-center justify-center rounded-full transition-all cursor-pointer ${
+          className={`min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg transition-all cursor-pointer ${
             isDownloaded
               ? 'text-emerald-500 hover:text-emerald-400'
               : 'text-slate-400 hover:text-slate-900 dark:hover:text-white opacity-75 sm:opacity-65 sm:group-hover:opacity-100 focus:opacity-100'
@@ -173,7 +173,7 @@ export function TrackRow({
           <button
             type="button"
             onClick={() => onAddToQueue(track)}
-            className="hidden sm:flex min-w-[34px] min-h-[34px] items-center justify-center rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+            className="hidden sm:flex min-w-[32px] min-h-[32px] items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
             title="Add to queue"
             aria-label={`Add ${track.title} to queue`}
           >
@@ -184,7 +184,7 @@ export function TrackRow({
         <button
           type="button"
           onClick={() => onOpenPlaylistPicker(track)}
-          className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-full text-slate-400 hover:text-[#FA243C] opacity-80 sm:opacity-70 sm:group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer"
+          className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FA243C] opacity-80 sm:opacity-70 sm:group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer"
           title="Add to playlist"
           aria-label={`Add ${track.title} to playlist`}
         >
