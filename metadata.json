@@ -1,0 +1,6 @@
+{
+  "name": "RonzaiMusic",
+  "description": "Flagship music streaming & synced lyrics player by Senpai Ronzai (Piyush Singh).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
