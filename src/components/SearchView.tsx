@@ -1,5 +1,7 @@
 import { Play, Search } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { APPLE_EASE, SNAPPY_SPRING } from '../utils/motionPresets';
 import type { BrowseCardItem, SearchResponse, TrackItem } from '../types/music';
 import { CoverArt } from './CoverArt';
 import { TrackRow } from './TrackRow';
@@ -164,21 +166,31 @@ export function SearchView({
         </div>
 
         {initialQuery && (
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.06] overflow-x-auto no-scrollbar max-w-full">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => handleFilterChange(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  filter === f.id
-                    ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="glass-card inline-flex items-center gap-1 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
+            {FILTERS.map((f) => {
+              const active = filter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => handleFilterChange(f.id)}
+                  className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'text-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="search-filter-active"
+                      transition={SNAPPY_SPRING}
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.18] shadow-sm"
+                    />
+                  )}
+                  <span className="relative z-10">{f.label}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -202,15 +214,16 @@ export function SearchView({
               </div>
               <div className="flex flex-wrap gap-2">
                 {searchHistory.map((item) => (
-                  <button
+                  <motion.button
                     key={item}
                     type="button"
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => onTriggerSearch(item)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] border border-black/[0.05] dark:border-white/[0.07] text-xs font-medium text-slate-800 dark:text-neutral-200 transition-colors cursor-pointer"
+                    className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-800 dark:text-neutral-200 transition-colors cursor-pointer"
                   >
                     <Search className="w-3 h-3 opacity-60" />
                     <span>{item}</span>
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </section>
@@ -221,12 +234,17 @@ export function SearchView({
               Browse Categories
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {BROWSE_CATEGORIES.map((cat) => (
-                <button
+              {BROWSE_CATEGORIES.map((cat, idx) => (
+                <motion.button
                   key={cat.title}
                   type="button"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: Math.min(idx * 0.035, 0.25), ease: APPLE_EASE }}
+                  whileHover={{ y: -4, scale: 1.015 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => onTriggerSearch(cat.query)}
-                  className={`group relative overflow-hidden rounded-2xl h-32 p-5 flex flex-col justify-between text-left bg-gradient-to-br ${cat.gradient} shadow-[0_12px_30px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 cursor-pointer`}
+                  className={`group relative overflow-hidden rounded-2xl h-32 p-5 flex flex-col justify-between text-left bg-gradient-to-br ${cat.gradient} shadow-[0_12px_30px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.45)] cursor-pointer`}
                 >
                   {/* Vector Vinyl Disc Silhouette */}
                   <svg
@@ -247,7 +265,7 @@ export function SearchView({
                   <span className="text-lg font-bold text-white tracking-tight relative z-10">
                     {cat.title}
                   </span>
-                </button>
+                </motion.button>
               ))}
             </div>
           </section>
@@ -259,7 +277,7 @@ export function SearchView({
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-14 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse"
+              className="h-14 rounded-xl liquid-skeleton"
             />
           ))}
         </div>
@@ -280,7 +298,7 @@ export function SearchView({
                   <button
                     type="button"
                     onClick={() => onCardClick(topArtist)}
-                    className="group flex-1 rounded-2xl p-6 bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] flex flex-col justify-between text-left transition-colors cursor-pointer"
+                    className="glass-card group flex-1 rounded-2xl p-6 flex flex-col justify-between text-left transition-colors cursor-pointer"
                   >
                     <CoverArt
                       src={topArtist.thumbnail}
@@ -311,7 +329,7 @@ export function SearchView({
                   <button
                     type="button"
                     onClick={() => onPlayTrack(topTrack, allTracks)}
-                    className="group flex-1 rounded-2xl p-6 bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] flex flex-col justify-between text-left transition-colors cursor-pointer"
+                    className="glass-card group flex-1 rounded-2xl p-6 flex flex-col justify-between text-left transition-colors cursor-pointer"
                   >
                     <CoverArt
                       src={topTrack.thumbnail}
@@ -421,9 +439,12 @@ export function SearchView({
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
                 {results.artists.map((item) => (
-                  <button
+                  <motion.button
                     key={item.id}
                     type="button"
+                    whileHover={{ y: -4 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SNAPPY_SPRING}
                     onClick={() => onCardClick(item)}
                     className="group text-center rounded-2xl hover:bg-black/[0.03] dark:hover:bg-white/[0.04] p-3 transition-colors cursor-pointer"
                   >
@@ -439,7 +460,7 @@ export function SearchView({
                     <p className="text-xs text-slate-500 dark:text-neutral-400 truncate mt-0.5">
                       {item.subtitle || 'Artist'}
                     </p>
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </section>
@@ -452,11 +473,14 @@ export function SearchView({
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
                 {[...results.albums, ...results.playlists].map((item) => (
-                  <button
+                  <motion.button
                     key={item.id}
                     type="button"
+                    whileHover={{ y: -5 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SNAPPY_SPRING}
                     onClick={() => onCardClick(item)}
-                    className="group text-left cursor-pointer transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+                    className="group text-left cursor-pointer"
                   >
                     <div className="relative aspect-square rounded-[12px] overflow-hidden mb-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                       <CoverArt
@@ -474,7 +498,7 @@ export function SearchView({
                     <p className="text-xs text-slate-500 dark:text-neutral-400 truncate mt-0.5">
                       {item.subtitle || item.kind}
                     </p>
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </section>

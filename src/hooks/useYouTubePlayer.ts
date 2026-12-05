@@ -256,6 +256,15 @@ export function useYouTubePlayer({
     }
   }, [isMuted]);
 
+  const play = useCallback(() => {
+    if (!readyRef.current || !playerRef.current) return;
+    try {
+      playerRef.current.playVideo();
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   const pause = useCallback(() => {
     if (!readyRef.current || !playerRef.current) return;
     try {
@@ -277,6 +286,7 @@ export function useYouTubePlayer({
     statusNote,
     loadTrack,
     togglePlay,
+    play,
     pause,
     seekTo,
     setVolume,

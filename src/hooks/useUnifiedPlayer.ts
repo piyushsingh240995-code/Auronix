@@ -202,6 +202,22 @@ export function useUnifiedPlayer({
     yt.togglePlay();
   }, [yt]);
 
+  const play = useCallback(() => {
+    if (activeModeRef.current === 'local') {
+      localMediaRef.current?.play().catch(() => {});
+      return;
+    }
+    yt.play();
+  }, [yt]);
+
+  const pause = useCallback(() => {
+    if (activeModeRef.current === 'local') {
+      localMediaRef.current?.pause();
+      return;
+    }
+    yt.pause();
+  }, [yt]);
+
   const seekTo = useCallback(
     (seconds: number) => {
       if (activeModeRef.current === 'local') {
@@ -230,6 +246,8 @@ export function useUnifiedPlayer({
     statusNote: activeMode === 'local' ? localStatusNote : yt.statusNote,
     loadTrack,
     togglePlay,
+    play,
+    pause,
     seekTo,
     setVolume: yt.setVolume,
     toggleMute: yt.toggleMute,

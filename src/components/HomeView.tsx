@@ -6,7 +6,9 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { APPLE_EASE, GENTLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
 import type {
   BrowseCardItem,
   HomeSection,
@@ -103,14 +105,17 @@ function HorizontalShelf({
 
       <div
         ref={scrollRef}
-        className="flex gap-5 overflow-x-auto no-scrollbar pb-2 snap-x snap-mandatory"
+        className="flex gap-5 overflow-x-auto no-scrollbar pb-2 pt-1 snap-x snap-mandatory"
       >
         {items.map((item) => (
-          <button
+          <motion.button
             key={item.id}
             type="button"
+            whileHover={{ y: -5 }}
+            whileTap={{ scale: 0.96 }}
+            transition={SNAPPY_SPRING}
             onClick={() => onCardClick(item)}
-            className="group w-40 sm:w-[188px] shrink-0 text-left snap-start cursor-pointer focus-visible:outline-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+            className="group w-40 sm:w-[188px] shrink-0 text-left snap-start cursor-pointer focus-visible:outline-none"
           >
             <div
               className={`relative aspect-square mb-2.5 overflow-hidden ${
@@ -134,7 +139,7 @@ function HorizontalShelf({
             <p className="text-xs text-slate-500 dark:text-neutral-400 truncate mt-0.5">
               {item.subtitle || (item.kind === 'album' ? 'Album' : item.kind === 'playlist' ? 'Playlist' : 'Artist')}
             </p>
-          </button>
+          </motion.button>
         ))}
       </div>
     </section>
@@ -264,7 +269,7 @@ export function HomeView({
     <div className="space-y-11 pb-12">
       {/* Apple Music Segmented Mood Control Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.07] pb-4">
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.06] overflow-x-auto no-scrollbar max-w-full">
+        <div className="glass-card inline-flex items-center gap-1 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
           {MOOD_TABS.map((mood) => {
             const isActive = activeMood === mood.id;
             return (
@@ -272,13 +277,20 @@ export function HomeView({
                 key={mood.id}
                 type="button"
                 onClick={() => handleSelectMood(mood)}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-sm'
+                    ? 'text-slate-900 dark:text-white'
                     : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {mood.label}
+                {isActive && (
+                  <motion.span
+                    layoutId="home-mood-active"
+                    transition={SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.18] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{mood.label}</span>
               </button>
             );
           })}
@@ -295,7 +307,7 @@ export function HomeView({
           {moodLoading ? (
             <div className="space-y-2.5">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-14 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+                <div key={i} className="h-14 rounded-xl liquid-skeleton" />
               ))}
             </div>
           ) : moodData ? (
@@ -357,15 +369,15 @@ export function HomeView({
         <>
           {loading && (
             <div className="space-y-10">
-              <div className="h-[300px] sm:h-[340px] rounded-2xl bg-black/[0.05] dark:bg-white/[0.06] animate-pulse" />
+              <div className="h-[300px] sm:h-[340px] rounded-2xl liquid-skeleton" />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-60 rounded-2xl bg-black/[0.05] dark:bg-white/[0.05] animate-pulse" />
+                  <div key={i} className="h-60 rounded-2xl liquid-skeleton" />
                 ))}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {Array.from({ length: 9 }).map((_, idx) => (
-                  <div key={idx} className="h-14 rounded-xl bg-black/[0.04] dark:bg-white/[0.04] animate-pulse" />
+                  <div key={idx} className="h-14 rounded-xl liquid-skeleton" />
                 ))}
               </div>
             </div>
@@ -393,45 +405,67 @@ export function HomeView({
           {/* Editorial Apple Music Listen Now Hero */}
           {!loading && activeHero && (
             <section className="relative overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_24px_70px_rgba(0,0,0,0.3)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-black/10 dark:ring-white/[0.09]">
-              <img
-                src={activeHero.thumbnail}
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover animate-ambient-drift blur-[90px] opacity-65 saturate-200"
-              />
+              <AnimatePresence>
+                <motion.img
+                  key={`hero-bg-${activeHero.id}`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 0.65 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.7, ease: APPLE_EASE }}
+                  src={activeHero.thumbnail}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover animate-ambient-drift blur-[90px] saturate-200"
+                />
+              </AnimatePresence>
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/88 via-black/62 to-black/30" />
 
               <div className="relative z-10 p-6 sm:p-10 min-h-[280px] sm:min-h-[330px] flex flex-col md:flex-row md:items-center justify-between gap-8">
                 <div className="space-y-4 max-w-xl">
-                  <p className="text-xs font-semibold text-[#FA243C]">
-                    {activeHero.kind === 'album' ? 'Featured Album' : 'Featured Spotlight'}
-                  </p>
-                  <h1 className="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-[1.07] text-balance">
-                    {activeHero.title}
-                  </h1>
-                  <p className="text-sm sm:text-base text-white/75 line-clamp-2 max-w-lg">
-                    {activeHero.subtitle || 'Full-length high-resolution playback with synced lyrics'}
-                  </p>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={activeHero.id}
+                      initial={{ opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -10 }}
+                      transition={{ duration: 0.24, ease: APPLE_EASE }}
+                      className="space-y-3"
+                    >
+                      <p className="text-xs font-semibold text-[#FA243C]">
+                        {activeHero.kind === 'album' ? 'Featured Album' : 'Featured Spotlight'}
+                      </p>
+                      <h1 className="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-[1.07] text-balance">
+                        {activeHero.title}
+                      </h1>
+                      <p className="text-sm sm:text-base text-white/75 line-clamp-2 max-w-lg">
+                        {activeHero.subtitle || 'Full-length high-resolution playback with synced lyrics'}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
 
                   <div className="pt-2 flex flex-wrap items-center gap-4">
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.94 }}
+                      transition={SNAPPY_SPRING}
                       onClick={() => onCardClick(activeHero)}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#FA243C] hover:brightness-110 text-white text-sm font-semibold shadow-lg shadow-[#FA243C]/30 transition-all cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#FA243C] hover:brightness-110 text-white text-sm font-semibold shadow-lg shadow-[#FA243C]/30 cursor-pointer whitespace-nowrap"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>Listen Now</span>
-                    </button>
+                    </motion.button>
 
                     {spotlightCards.length > 1 && (
                       <div className="flex items-center gap-2">
                         {spotlightCards.slice(0, 4).map((card, i) => {
                           const selected = heroIndex % Math.min(4, spotlightCards.length) === i;
                           return (
-                            <button
+                            <motion.button
                               key={card.id}
                               type="button"
+                              whileTap={{ scale: 0.88 }}
                               onClick={() => setHeroIndex(i)}
                               className={`w-9 h-9 rounded-lg overflow-hidden transition-all cursor-pointer ring-2 ${
                                 selected
@@ -442,7 +476,7 @@ export function HomeView({
                               title={card.title}
                             >
                               <CoverArt src={card.thumbnail} alt={card.title} className="w-full h-full" roundedClass="rounded-none" />
-                            </button>
+                            </motion.button>
                           );
                         })}
                       </div>
@@ -451,23 +485,32 @@ export function HomeView({
                 </div>
 
                 {/* Crisp Framed Showcase Artwork */}
-                <button
-                  type="button"
-                  onClick={() => onCardClick(activeHero)}
-                  className="group relative self-center md:self-auto w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 shrink-0 rounded-2xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.65)] ring-1 ring-white/20 cursor-pointer"
-                >
-                  <CoverArt
-                    src={activeHero.thumbnail}
-                    alt={activeHero.title}
-                    className="w-full h-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
-                    roundedClass="rounded-2xl"
-                  />
-                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <div className="w-12 h-12 rounded-full bg-[#FA243C] text-white flex items-center justify-center shadow-2xl">
-                      <Play className="w-5 h-5 fill-current ml-0.5" />
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.button
+                    key={activeHero.id}
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.93 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.94 }}
+                    transition={GENTLE_SPRING}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => onCardClick(activeHero)}
+                    className="group relative self-center md:self-auto w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64 shrink-0 rounded-2xl overflow-hidden shadow-[0_24px_65px_rgba(0,0,0,0.65)] ring-1 ring-white/20 cursor-pointer"
+                  >
+                    <CoverArt
+                      src={activeHero.thumbnail}
+                      alt={activeHero.title}
+                      className="w-full h-full transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
+                      roundedClass="rounded-2xl"
+                    />
+                    <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-full bg-[#FA243C] text-white flex items-center justify-center shadow-2xl">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </div>
                     </div>
-                  </div>
-                </button>
+                  </motion.button>
+                </AnimatePresence>
               </div>
             </section>
           )}
@@ -485,11 +528,14 @@ export function HomeView({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {editorialCards.map((card) => (
-                  <button
+                  <motion.button
                     key={card.id}
                     type="button"
+                    whileHover={{ y: -5 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={SNAPPY_SPRING}
                     onClick={() => onCardClick(card)}
-                    className="group relative w-full overflow-hidden rounded-2xl aspect-[16/10] bg-neutral-900 text-left cursor-pointer shadow-[0_12px_32px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-black/10 dark:ring-white/10 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+                    className="group relative w-full overflow-hidden rounded-2xl aspect-[16/10] bg-neutral-900 text-left cursor-pointer shadow-[0_12px_32px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-black/10 dark:ring-white/10"
                   >
                     <CoverArt
                       src={card.thumbnail}
@@ -514,7 +560,7 @@ export function HomeView({
                         <Play className="w-4 h-4 fill-current ml-0.5" />
                       </div>
                     </div>
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </section>
@@ -536,23 +582,27 @@ export function HomeView({
                   <ChevronRight className="w-4 h-4 opacity-50" />
                 </h2>
               </button>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 onClick={onOpenNewPlaylist}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] hover:bg-[#FA243C] text-slate-800 dark:text-white hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg hover:!bg-[#FA243C] text-slate-800 dark:text-white hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New Playlist</span>
-              </button>
+              </motion.button>
             </div>
 
-            <div className="flex gap-5 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex gap-5 overflow-x-auto no-scrollbar pb-1 pt-1">
               {userPlaylists.map((pl) => (
-                <button
+                <motion.button
                   key={pl.id}
                   type="button"
+                  whileHover={{ y: -5 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={SNAPPY_SPRING}
                   onClick={() => onOpenUserPlaylist(pl.id)}
-                  className="group w-40 sm:w-[176px] shrink-0 text-left cursor-pointer transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+                  className="group w-40 sm:w-[176px] shrink-0 text-left cursor-pointer"
                 >
                   <div className="relative aspect-square mb-2.5 overflow-hidden rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.52)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                     <PlaylistShelfCover playlist={pl} />
@@ -566,7 +616,7 @@ export function HomeView({
                   <p className="text-xs text-slate-500 dark:text-neutral-400 truncate mt-0.5">
                     {pl.tracks.length} {pl.tracks.length === 1 ? 'song' : 'songs'}
                   </p>
-                </button>
+                </motion.button>
               ))}
 
               <button

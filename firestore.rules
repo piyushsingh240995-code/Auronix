@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Reusable Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'region', 'theme', 'liquidGlass', 'sponsorBlock', 'autoRadio', 'eqPresetId', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'region', 'theme', 'liquidGlass', 'sponsorBlock', 'autoRadio', 'eqPresetId', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 8
+        && data.theme is string && data.theme in ['dark', 'light']
+        && data.liquidGlass is bool
+        && data.sponsorBlock is bool
+        && data.autoRadio is bool
+        && data.eqPresetId is string && data.eqPresetId.size() >= 1 && data.eqPresetId.size() <= 40
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPlaylistDoc(data, userId, playlistId) {
+      return data.keys().hasAll(['ownerId', 'id', 'name', 'createdAt', 'tracks', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'name', 'description', 'cover', 'createdAt', 'tracks', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.id is string && data.id == playlistId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (!('cover' in data) || (data.cover is string && data.cover.size() <= 600))
+        && data.createdAt is number
+        && data.tracks is list && data.tracks.size() <= 250
+        && (data.tracks.size() == 0 || (data.tracks[0] is map && data.tracks[0].videoId is string && data.tracks[0].videoId.size() <= 32))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLikedTrack(data, userId, videoId) {
+      return data.keys().hasAll(['ownerId', 'videoId', 'title', 'artistText', 'savedAt'])
+        && data.keys().hasOnly(['ownerId', 'videoId', 'title', 'artistText', 'durationText', 'durationSec', 'thumbnail', 'savedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.videoId is string && data.videoId == videoId && isValidId(data.videoId) && data.videoId.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.artistText is string && data.artistText.size() >= 1 && data.artistText.size() <= 200
+        && (!('durationText' in data) || (data.durationText is string && data.durationText.size() <= 24))
+        && (!('durationSec' in data) || data.durationSec is number)
+        && (!('thumbnail' in data) || (data.thumbnail is string && data.thumbnail.size() <= 800))
+        && data.savedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(userId) && prefId == 'settings' && isOwner(userId);
+        allow create: if isValidId(userId) && prefId == 'settings' && isOwner(userId)
+          && isValidUserSettings(incoming(), userId);
+        allow update: if isValidId(userId) && prefId == 'settings' && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['region', 'theme', 'liquidGlass', 'sponsorBlock', 'autoRadio', 'eqPresetId', 'updatedAt']);
+        allow delete: if isValidId(userId) && prefId == 'settings' && isOwner(userId);
+      }
+
+      match /playlists/{playlistId} {
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(playlistId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(playlistId) && isOwner(userId)
+          && isValidPlaylistDoc(incoming(), userId, playlistId);
+        allow update: if isValidId(userId) && isValidId(playlistId) && isOwner(userId)
+          && isValidPlaylistDoc(incoming(), userId, playlistId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'cover', 'tracks', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(playlistId) && isOwner(userId);
+      }
+
+      match /liked/{videoId} {
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(videoId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(videoId) && isOwner(userId)
+          && isValidLikedTrack(incoming(), userId, videoId);
+        allow update: if isValidId(userId) && isValidId(videoId) && isOwner(userId)
+          && isValidLikedTrack(incoming(), userId, videoId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().videoId == existing().videoId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'artistText', 'durationText', 'durationSec', 'thumbnail', 'savedAt']);
+        allow delete: if isValidId(userId) && isValidId(videoId) && isOwner(userId);
+      }
+    }
+  }
+}

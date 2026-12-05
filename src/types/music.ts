@@ -139,3 +139,28 @@ export interface DownloadedTrackMeta {
   track: TrackItem;
 }
 
+export interface ListenTogetherParticipant {
+  id: string;
+  name: string;
+  isHost: boolean;
+  joinedAt: number;
+}
+
+export interface ListenTogetherRoomState {
+  code: string;
+  hostId: string;
+  participants: ListenTogetherParticipant[];
+  track: TrackItem | null;
+  isPlaying: boolean;
+  positionSec: number;
+  updatedAt: number;
+}
+
+export interface ListenTogetherChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: number;
+  kind: 'chat' | 'system';
+}

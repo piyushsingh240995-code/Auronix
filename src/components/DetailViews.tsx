@@ -1,13 +1,18 @@
+import type { User } from 'firebase/auth';
 import {
   ArrowLeft,
   Check,
+  Cloud,
   Download,
+  Droplets,
   Globe,
   HardDriveDownload,
   Heart,
   History,
   ListMusic,
   Loader2,
+  LogIn,
+  LogOut,
   Moon,
   Pause,
   Play,
@@ -19,7 +24,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
+import { APPLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
 import type {
   AlbumDetail,
   ArtistDetail,
@@ -279,9 +286,12 @@ export function PlaylistsHubView({
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <button
+            <motion.button
               key={item.id}
               type="button"
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.97 }}
+              transition={SNAPPY_SPRING}
               onClick={() => onOpenSection(item.id)}
               className="group p-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between text-left transition-colors cursor-pointer"
             >
@@ -298,7 +308,7 @@ export function PlaylistsHubView({
                   </span>
                 </span>
               </span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -822,8 +832,15 @@ export function LibraryView({
       )}
 
       {/* Spotify-style Inline "Add songs to this playlist" Builder */}
-      {mode === 'user-playlist' && playlist && showAddSongs && onAddTrackToPlaylist && (
-        <section className="rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.025] p-5 sm:p-6 space-y-4">
+      <AnimatePresence>
+        {mode === 'user-playlist' && playlist && showAddSongs && onAddTrackToPlaylist && (
+          <motion.section
+            initial={{ opacity: 0, y: 12, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.985 }}
+            transition={APPLE_SPRING}
+            className="rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.025] p-5 sm:p-6 space-y-4"
+          >
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
@@ -948,8 +965,9 @@ export function LibraryView({
               })}
             </div>
           )}
-        </section>
+        </motion.section>
       )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1026,20 +1044,30 @@ export function DownloadsView({
 
       {items.length > 0 && (
         <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.06] overflow-x-auto no-scrollbar max-w-full">
-          {FORMAT_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFormatFilter(f.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                formatFilter === f.id
-                  ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+          {FORMAT_FILTERS.map((f) => {
+            const active = formatFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFormatFilter(f.id)}
+                className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'text-slate-900 dark:text-white'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="downloads-format-pill"
+                    transition={SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.16] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{f.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -1156,6 +1184,10 @@ export function DownloadsView({
 
 interface CreditsSettingsViewProps {
   settings: AppSettings;
+  user: User | null;
+  signingIn: boolean;
+  onSignIn: () => void;
+  onSignOut: () => void;
   onUpdateSettings: (next: AppSettings) => void;
 }
 
@@ -1189,16 +1221,23 @@ function AppleSwitch({
         checked ? 'bg-[#FA243C]' : 'bg-black/15 dark:bg-white/20'
       }`}
     >
-      <span
-        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-          checked ? 'translate-x-[22px]' : 'translate-x-[2px]'
-        }`}
+      <motion.span
+        animate={{ x: checked ? 22 : 2 }}
+        transition={SNAPPY_SPRING}
+        className="inline-block h-5 w-5 rounded-full bg-white shadow-sm"
       />
     </button>
   );
 }
 
-export function CreditsSettingsView({ settings, onUpdateSettings }: CreditsSettingsViewProps) {
+export function CreditsSettingsView({
+  settings,
+  user,
+  signingIn,
+  onSignIn,
+  onSignOut,
+  onUpdateSettings,
+}: CreditsSettingsViewProps) {
   return (
     <div className="max-w-3xl space-y-8 pb-12">
       <div className="border-b border-black/[0.06] dark:border-white/[0.07] pb-4">
@@ -1206,12 +1245,71 @@ export function CreditsSettingsView({ settings, onUpdateSettings }: CreditsSetti
           Preferences &amp; About
         </p>
         <h1 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-          Credits &amp; Settings
+          Account, Credits &amp; Settings
         </h1>
       </div>
 
+      {/* Account & Cloud Sync Card */}
+      <section className="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {user ? (
+          <>
+            <div className="flex items-center gap-3.5 min-w-0">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || 'User'}
+                  referrerPolicy="no-referrer"
+                  className="w-12 h-12 rounded-full object-cover ring-2 ring-[#FA243C]/60 shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-[#FA243C] text-white font-bold text-lg flex items-center justify-center shrink-0 uppercase">
+                  {(user.displayName || 'U').charAt(0)}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {user.displayName || 'RonzaiMusic Listener'}
+                </p>
+                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span>Cloud Sync active for playlists, likes &amp; UI preferences</span>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="glass-pill inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-slate-800 dark:text-white cursor-pointer shrink-0 self-start sm:self-auto"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Sign in to sync your library
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
+                Back up playlists, liked songs, and Liquid Glass settings with Google Sign-In.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={onSignIn}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 disabled:opacity-50 cursor-pointer shrink-0 self-start sm:self-auto shadow-md shadow-[#FA243C]/25"
+            >
+              {signingIn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogIn className="w-3.5 h-3.5" />}
+              <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
+            </button>
+          </>
+        )}
+      </section>
+
       {/* Exclusive Creator Credit Card */}
-      <section className="rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/[0.06] dark:border-white/[0.08] p-6 space-y-4">
+      <section className="glass-card rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FA243C] to-[#C81227] text-white font-bold text-lg flex items-center justify-center shrink-0 tracking-tight shadow-md shadow-[#FA243C]/20">
             SR
@@ -1226,12 +1324,34 @@ export function CreditsSettingsView({ settings, onUpdateSettings }: CreditsSetti
           </div>
         </div>
         <p className="text-sm text-slate-600 dark:text-neutral-300 leading-relaxed">
-          RonzaiMusic delivers full-length YouTube Music streaming powered by kotlinYtmusicScraper architecture, verified Lossless FLAC / M4A / MP3 / MP4 offline downloads via yt-dlp &amp; FFmpeg, SponsorBlock segment skipping, and real-time synced lyrics via LRCLIB and YouTube Music.
+          RonzaiMusic delivers full-length YouTube Music streaming powered by kotlinYtmusicScraper architecture, verified Lossless FLAC / M4A / MP3 / MP4 offline downloads via yt-dlp &amp; FFmpeg, real-time Listen Together rooms, Liquid Glass UI, SponsorBlock skipping, and synced lyrics.
         </p>
       </section>
 
       {/* macOS Inset Settings Table */}
-      <section className="rounded-2xl bg-black/[0.025] dark:bg-white/[0.035] border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+      <section className="glass-card rounded-2xl divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+        <div className="p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <Droplets className="w-5 h-5 text-sky-500" />
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Liquid Glass UI</p>
+              <p className="text-xs text-slate-500 dark:text-neutral-400">
+                Turn reflective frosted Liquid Glass surfaces ON or OFF across docks, cards, and toolbars
+              </p>
+            </div>
+          </div>
+          <AppleSwitch
+            checked={settings.liquidGlass}
+            onChange={() =>
+              onUpdateSettings({
+                ...settings,
+                liquidGlass: !settings.liquidGlass,
+              })
+            }
+            label="Toggle Liquid Glass UI"
+          />
+        </div>
+
         <div className="p-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             {settings.theme === 'dark' ? (
@@ -1271,7 +1391,7 @@ export function CreditsSettingsView({ settings, onUpdateSettings }: CreditsSetti
           <select
             value={settings.region}
             onChange={(e) => onUpdateSettings({ ...settings, region: e.target.value })}
-            className="px-3.5 py-2 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#18181A] text-xs font-medium text-slate-900 dark:text-white cursor-pointer"
+            className="glass-input px-3.5 py-2 rounded-lg text-xs font-medium text-slate-900 dark:text-white cursor-pointer"
           >
             {REGIONS.map((r) => (
               <option key={r.code} value={r.code}>

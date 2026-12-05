@@ -18,7 +18,9 @@ import {
   SlidersHorizontal,
   Video,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { APPLE_EASE, GENTLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
 import type {
   DownloadFormat,
   EqPreset,
@@ -125,9 +127,17 @@ export function LyricsView({
       }
     };
     reportRect();
+    const timer = window.setTimeout(reportRect, 240);
+    let ro: ResizeObserver | undefined;
+    if (videoSlotRef.current && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(reportRect);
+      ro.observe(videoSlotRef.current);
+    }
     window.addEventListener('resize', reportRect);
     window.addEventListener('scroll', reportRect, true);
     return () => {
+      window.clearTimeout(timer);
+      ro?.disconnect();
       window.removeEventListener('resize', reportRect);
       window.removeEventListener('scroll', reportRect, true);
       onVideoSlotRectChange(null);
@@ -210,25 +220,39 @@ export function LyricsView({
             <button
               type="button"
               onClick={() => showVideo && onToggleVideo()}
-              className={`px-3.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`relative px-3.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 !showVideo
-                  ? 'bg-white text-slate-900 dark:bg-white dark:text-slate-950 shadow-sm'
+                  ? 'text-slate-900 dark:text-slate-950'
                   : 'text-slate-600 dark:text-neutral-300'
               }`}
             >
-              Song
+              {!showVideo && (
+                <motion.span
+                  layoutId="lyrics-mode-pill"
+                  transition={SNAPPY_SPRING}
+                  className="absolute inset-0 rounded-lg bg-white shadow-sm"
+                />
+              )}
+              <span className="relative z-10">Song</span>
             </button>
             <button
               type="button"
               onClick={() => !showVideo && onToggleVideo()}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`relative inline-flex items-center gap-1.5 px-3.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 showVideo
-                  ? 'bg-white text-slate-900 dark:bg-white dark:text-slate-950 shadow-sm'
+                  ? 'text-slate-900 dark:text-slate-950'
                   : 'text-slate-600 dark:text-neutral-300'
               }`}
             >
-              <Video className="w-3 h-3" />
-              <span>Video</span>
+              {showVideo && (
+                <motion.span
+                  layoutId="lyrics-mode-pill"
+                  transition={SNAPPY_SPRING}
+                  className="absolute inset-0 rounded-lg bg-white shadow-sm"
+                />
+              )}
+              <Video className="relative z-10 w-3 h-3" />
+              <span className="relative z-10">Video</span>
             </button>
           </div>
         </div>
@@ -236,19 +260,30 @@ export function LyricsView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
           {/* Left Column: Studio Cover Art & Transport */}
           <div className="lg:col-span-5 space-y-6 max-w-[420px] mx-auto w-full">
-            <div
+            <motion.div
               ref={videoSlotRef}
-              className={`relative aspect-square w-full rounded-2xl overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.45)] transition-transform duration-500 bg-black ring-1 ring-white/15 ${
-                isPlaying ? 'scale-100' : 'scale-[0.95]'
-              }`}
+              animate={{ scale: isPlaying ? 1 : 0.94 }}
+              transition={GENTLE_SPRING}
+              className="relative aspect-square w-full rounded-2xl overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.45)] bg-black ring-1 ring-white/15"
             >
-              <CoverArt
-                src={track.thumbnail}
-                alt={track.title}
-                className="w-full h-full"
-                roundedClass="rounded-2xl"
-              />
-            </div>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={track.videoId}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.25, ease: APPLE_EASE }}
+                  className="w-full h-full"
+                >
+                  <CoverArt
+                    src={track.thumbnail}
+                    alt={track.title}
+                    className="w-full h-full"
+                    roundedClass="rounded-2xl"
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </motion.div>
 
             <div className="space-y-5">
               <div className="flex items-start justify-between gap-3">
@@ -275,26 +310,31 @@ export function LyricsView({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.88 }}
                     onClick={() => onOpenPlaylistPicker(track)}
                     className="w-9 h-9 flex items-center justify-center rounded-lg bg-black/[0.06] dark:bg-white/[0.1] text-slate-700 dark:text-white hover:bg-black/10 dark:hover:bg-white/[0.18] transition-colors cursor-pointer"
                     title="Add to playlist"
                     aria-label="Add to playlist"
                   >
                     <ListPlus className="w-4 h-4" />
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.88 }}
                     onClick={() => onDownload(track)}
                     className="w-9 h-9 flex items-center justify-center rounded-lg bg-black/[0.06] dark:bg-white/[0.1] text-slate-700 dark:text-white hover:bg-[#FA243C] hover:text-white transition-colors cursor-pointer"
                     title="Download (FLAC, M4A, MP3, MP4)"
                     aria-label="Download song"
                   >
                     <Download className="w-4 h-4" />
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.82 }}
+                    animate={isLiked ? { scale: [1, 1.28, 1] } : { scale: 1 }}
+                    transition={SNAPPY_SPRING}
                     onClick={() => onToggleLike(track)}
                     className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                       isLiked
@@ -304,7 +344,7 @@ export function LyricsView({
                     aria-label={isLiked ? 'Unlike song' : 'Like song'}
                   >
                     <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
-                  </button>
+                  </motion.button>
                 </div>
               </div>
 
@@ -328,8 +368,9 @@ export function LyricsView({
 
               {/* Transport */}
               <div className="flex items-center justify-between">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.86 }}
                   onClick={onToggleShuffle}
                   className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                     shuffle
@@ -339,21 +380,25 @@ export function LyricsView({
                   aria-label="Toggle shuffle"
                 >
                   <Shuffle className="w-4 h-4" />
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.85 }}
                   onClick={onPrev}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                   aria-label="Previous track"
                 >
                   <SkipBack className="w-6 h-6 fill-current" />
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ scale: 1.07 }}
+                  whileTap={{ scale: 0.88 }}
+                  transition={SNAPPY_SPRING}
                   onClick={onTogglePlay}
-                  className="w-15 h-15 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                  className="w-15 h-15 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center shadow-2xl cursor-pointer"
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                 >
                   {isBuffering ? (
@@ -363,19 +408,21 @@ export function LyricsView({
                   ) : (
                     <Play className="w-6 h-6 fill-current ml-0.5" />
                   )}
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.85 }}
                   onClick={onNext}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-800 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                   aria-label="Next track"
                 >
                   <SkipForward className="w-6 h-6 fill-current" />
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.86 }}
                   onClick={onCycleRepeat}
                   className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                     repeat !== 'off'
@@ -385,22 +432,24 @@ export function LyricsView({
                   aria-label={`Repeat mode: ${repeat}`}
                 >
                   {repeat === 'one' ? <Repeat1 className="w-4 h-4" /> : <Repeat className="w-4 h-4" />}
-                </button>
+                </motion.button>
               </div>
 
               {/* Radio, EQ, Sleep Timer */}
               <div className="flex items-center justify-between gap-2 pt-1">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.92 }}
                   onClick={() => onStartRadio(track)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/[0.06] dark:bg-white/[0.1] text-xs font-medium text-slate-700 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/[0.16] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/[0.06] dark:bg-white/[0.1] text-xs font-medium text-slate-700 dark:text-neutral-200 hover:bg-black/10 dark:hover:bg-white/[0.16] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Radio className="w-3.5 h-3.5" />
                   <span>Radio</span>
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.92 }}
                   onClick={() => setShowSoundMenu((s) => !s)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     showSoundMenu || eqPreset.id !== 'studio'
@@ -410,7 +459,7 @@ export function LyricsView({
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>{eqPreset.name.split(' ')[0]}</span>
-                </button>
+                </motion.button>
 
                 <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/[0.06] dark:bg-white/[0.1] text-xs text-slate-700 dark:text-neutral-200">
                   <Clock className="w-3.5 h-3.5" />
@@ -428,24 +477,33 @@ export function LyricsView({
                 </div>
               </div>
 
-              {showSoundMenu && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-2 rounded-xl bg-black/[0.05] dark:bg-white/[0.07]">
-                  {eqPresets.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => onSelectEq(preset.id)}
-                      className={`px-2 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap truncate ${
-                        eqPreset.id === preset.id
-                          ? 'bg-[#FA243C] text-white'
-                          : 'text-slate-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      {preset.name.split(' ')[0]}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <AnimatePresence>
+                {showSoundMenu && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={SNAPPY_SPRING}
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-2 rounded-xl bg-black/[0.05] dark:bg-white/[0.07]"
+                  >
+                    {eqPresets.map((preset) => (
+                      <motion.button
+                        key={preset.id}
+                        type="button"
+                        whileTap={{ scale: 0.94 }}
+                        onClick={() => onSelectEq(preset.id)}
+                        className={`px-2 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap truncate ${
+                          eqPreset.id === preset.id
+                            ? 'bg-[#FA243C] text-white'
+                            : 'text-slate-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        {preset.name.split(' ')[0]}
+                      </motion.button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
 
@@ -456,129 +514,166 @@ export function LyricsView({
                 <button
                   type="button"
                   onClick={() => setRightTab('lyrics')}
-                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`relative inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     rightTab === 'lyrics'
-                      ? 'bg-white text-slate-900 dark:bg-white dark:text-slate-950 shadow-sm'
+                      ? 'text-slate-900 dark:text-slate-950'
                       : 'text-slate-600 dark:text-neutral-300'
                   }`}
                 >
-                  <Mic2 className="w-3.5 h-3.5" />
-                  <span>Lyrics</span>
+                  {rightTab === 'lyrics' && (
+                    <motion.span
+                      layoutId="lyrics-right-tab"
+                      transition={SNAPPY_SPRING}
+                      className="absolute inset-0 rounded-lg bg-white shadow-sm"
+                    />
+                  )}
+                  <Mic2 className="relative z-10 w-3.5 h-3.5" />
+                  <span className="relative z-10">Lyrics</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setRightTab('upnext')}
-                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`relative inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     rightTab === 'upnext'
-                      ? 'bg-white text-slate-900 dark:bg-white dark:text-slate-950 shadow-sm'
+                      ? 'text-slate-900 dark:text-slate-950'
                       : 'text-slate-600 dark:text-neutral-300'
                   }`}
                 >
-                  <ListMusic className="w-3.5 h-3.5" />
-                  <span>Up Next ({queue.length})</span>
+                  {rightTab === 'upnext' && (
+                    <motion.span
+                      layoutId="lyrics-right-tab"
+                      transition={SNAPPY_SPRING}
+                      className="absolute inset-0 rounded-lg bg-white shadow-sm"
+                    />
+                  )}
+                  <ListMusic className="relative z-10 w-3.5 h-3.5" />
+                  <span className="relative z-10">Up Next ({queue.length})</span>
                 </button>
               </div>
 
               {rightTab === 'lyrics' && (lyrics.synced || lyrics.plainText) && (
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.92 }}
                   onClick={onDownloadLyrics}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-neutral-300 hover:text-[#FA243C] cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Save .LRC</span>
-                </button>
+                </motion.button>
               )}
             </div>
 
-            {rightTab === 'lyrics' ? (
-              <div className="flex-1 overflow-y-auto no-scrollbar pr-2">
-                {loadingLyrics ? (
-                  <div className="space-y-5 py-8">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="h-7 rounded-lg bg-slate-300/60 dark:bg-white/[0.08] animate-pulse"
-                        style={{ width: `${50 + ((i * 19) % 40)}%` }}
-                      />
-                    ))}
-                  </div>
-                ) : lyrics.synced && lyrics.lines.length > 0 ? (
-                  <div className="space-y-4 py-16">
-                    {lyrics.lines.map((line, i) => {
-                      const isActive = i === activeIndex;
-                      const isPast = activeIndex > -1 && i < activeIndex;
-                      return (
-                        <button
-                          key={`${line.timeSec}-${i}`}
-                          ref={isActive ? activeLineRef : undefined}
-                          type="button"
-                          onClick={() => onSeek(line.timeSec)}
-                          className={`block w-full text-left transition-all duration-300 cursor-pointer rounded-xl px-3.5 py-2 -mx-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] ${
-                            isActive
-                              ? 'text-2xl sm:text-4xl font-bold text-slate-950 dark:text-white tracking-tight scale-[1.01] origin-left'
-                              : isPast
-                                ? 'text-lg sm:text-xl font-semibold text-slate-400/70 dark:text-white/25 blur-[0.4px] hover:blur-none'
-                                : 'text-lg sm:text-xl font-semibold text-slate-600/80 dark:text-white/45 blur-[0.2px] hover:blur-none'
-                          }`}
-                        >
-                          {line.text}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : lyrics.plainText ? (
-                  <div className="whitespace-pre-line text-lg sm:text-xl leading-relaxed text-slate-800 dark:text-white/85 font-semibold py-4">
-                    {lyrics.plainText}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-full text-center">
-                    <Mic2 className="w-10 h-10 text-slate-400 dark:text-white/30 mb-3" />
-                    <p className="text-sm font-semibold text-slate-700 dark:text-white/80">
-                      Lyrics unavailable for this track
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-white/50 mt-1 max-w-xs">
-                      Switch to the Up Next tab to view upcoming tracks.
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex-1 overflow-y-auto space-y-1 pr-1">
-                {queue.map((item, idx) => {
-                  const active = idx === queueIndex;
-                  return (
-                    <button
-                      key={`${item.videoId}-${idx}`}
-                      type="button"
-                      onClick={() => onSelectQueueIndex(idx)}
-                      className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#FA243C]/12 dark:bg-white/[0.12]'
-                          : 'hover:bg-black/5 dark:hover:bg-white/[0.05]'
-                      }`}
-                    >
-                      <CoverArt src={item.thumbnail} alt={item.title} className="w-11 h-11" />
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-sm font-semibold truncate ${
-                            active ? 'text-[#FA243C]' : 'text-slate-900 dark:text-white'
-                          }`}
-                        >
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
-                          {item.artistText}
-                        </p>
-                      </div>
-                      <span className="font-mono-tabular text-xs text-slate-400 shrink-0">
-                        {item.durationText}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {rightTab === 'lyrics' ? (
+                <motion.div
+                  key="lyrics-tab"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: APPLE_EASE }}
+                  className="flex-1 overflow-y-auto no-scrollbar pr-2"
+                >
+                  {loadingLyrics ? (
+                    <div className="space-y-5 py-8">
+                      {Array.from({ length: 8 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-7 rounded-lg liquid-skeleton"
+                          style={{ width: `${50 + ((i * 19) % 40)}%` }}
+                        />
+                      ))}
+                    </div>
+                  ) : lyrics.synced && lyrics.lines.length > 0 ? (
+                    <div className="space-y-4 py-16">
+                      {lyrics.lines.map((line, i) => {
+                        const isActive = i === activeIndex;
+                        const isPast = activeIndex > -1 && i < activeIndex;
+                        return (
+                          <motion.button
+                            key={`${line.timeSec}-${i}`}
+                            ref={isActive ? activeLineRef : undefined}
+                            type="button"
+                            onClick={() => onSeek(line.timeSec)}
+                            animate={{
+                              scale: isActive ? 1.02 : 1,
+                              opacity: isActive ? 1 : isPast ? 0.34 : 0.56,
+                            }}
+                            whileHover={{ opacity: 0.92 }}
+                            whileTap={{ scale: 0.99 }}
+                            transition={GENTLE_SPRING}
+                            className={`block w-full text-left cursor-pointer rounded-xl px-3.5 py-2 -mx-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] origin-left ${
+                              isActive
+                                ? 'text-2xl sm:text-4xl font-bold text-slate-950 dark:text-white tracking-tight'
+                                : 'text-lg sm:text-xl font-semibold text-slate-800 dark:text-white'
+                            }`}
+                          >
+                            {line.text}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  ) : lyrics.plainText ? (
+                    <div className="whitespace-pre-line text-lg sm:text-xl leading-relaxed text-slate-800 dark:text-white/85 font-semibold py-4">
+                      {lyrics.plainText}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-center">
+                      <Mic2 className="w-10 h-10 text-slate-400 dark:text-white/30 mb-3" />
+                      <p className="text-sm font-semibold text-slate-700 dark:text-white/80">
+                        Lyrics unavailable for this track
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-white/50 mt-1 max-w-xs">
+                        Switch to the Up Next tab to view upcoming tracks.
+                      </p>
+                    </div>
+                  )}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="upnext-tab"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: APPLE_EASE }}
+                  className="flex-1 overflow-y-auto space-y-1 pr-1"
+                >
+                  {queue.map((item, idx) => {
+                    const active = idx === queueIndex;
+                    return (
+                      <motion.button
+                        key={`${item.videoId}-${idx}`}
+                        type="button"
+                        whileTap={{ scale: 0.985 }}
+                        onClick={() => onSelectQueueIndex(idx)}
+                        className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#FA243C]/12 dark:bg-white/[0.12]'
+                            : 'hover:bg-black/5 dark:hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <CoverArt src={item.thumbnail} alt={item.title} className="w-11 h-11" />
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-sm font-semibold truncate ${
+                              active ? 'text-[#FA243C]' : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
+                            {item.artistText}
+                          </p>
+                        </div>
+                        <span className="font-mono-tabular text-xs text-slate-400 shrink-0">
+                          {item.durationText}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

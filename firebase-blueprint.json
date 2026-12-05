@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user display profile synced to Firestore",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User playback, region, theme, and Liquid Glass preferences",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "liquidGlass": { "type": "boolean" },
+        "sponsorBlock": { "type": "boolean" },
+        "autoRadio": { "type": "boolean" },
+        "eqPresetId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "region", "theme", "liquidGlass", "sponsorBlock", "autoRadio", "eqPresetId", "updatedAt"]
+    },
+    "UserPlaylistDoc": {
+      "title": "UserPlaylistDoc",
+      "description": "Custom playlist owned by an authenticated listener",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "cover": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "number" },
+        "tracks": { "type": "array", "description": "Up to 250 TrackItem maps" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "name", "createdAt", "tracks", "updatedAt"]
+    },
+    "LikedTrackDoc": {
+      "title": "LikedTrackDoc",
+      "description": "Liked track entry owned by an authenticated listener",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "videoId": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "artistText": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "durationText": { "type": "string", "maxLength": 24 },
+        "durationSec": { "type": "number" },
+        "thumbnail": { "type": "string", "maxLength": 800 },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "videoId", "title", "artistText", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile keyed by Firebase Auth UID"
+    },
+    "/users/{userId}/preferences/settings": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User settings document storing theme, Liquid Glass toggle, region, and playback options"
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/UserPlaylistDoc" },
+      "description": "User-owned custom playlists synced across devices"
+    },
+    "/users/{userId}/liked/{videoId}": {
+      "schema": { "$ref": "#/entities/LikedTrackDoc" },
+      "description": "User-owned liked songs synced across devices"
+    }
+  }
+}

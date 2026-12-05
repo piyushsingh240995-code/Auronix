@@ -11,6 +11,7 @@ const KEYS = {
 export interface AppSettings {
   region: string;
   theme: 'dark' | 'light';
+  liquidGlass: boolean;
   sponsorBlock: boolean;
   autoRadio: boolean;
   eqPresetId: string;
@@ -19,6 +20,7 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   region: 'IN',
   theme: 'dark',
+  liquidGlass: true,
   sponsorBlock: true,
   autoRadio: true,
   eqPresetId: 'studio',
