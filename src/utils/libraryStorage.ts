@@ -8,9 +8,75 @@ const KEYS = {
   SETTINGS: 'ronzaimusic_settings_v1',
 };
 
+export type UiStyleId =
+  | 'clean'
+  | 'liquid-glass'
+  | 'neumorphism'
+  | 'obsidian'
+  | 'prism';
+
+export interface UiStyleOption {
+  id: UiStyleId;
+  name: string;
+  shortName: string;
+  tagline: string;
+  previewBg: string;
+  previewAccent: string;
+  usesBlur: boolean;
+}
+
+export const UI_STYLES: UiStyleOption[] = [
+  {
+    id: 'clean',
+    name: 'Basic Clean',
+    shortName: 'Basic',
+    tagline: 'Crisp solid surfaces · Ultra-lightweight & razor fast',
+    previewBg: 'linear-gradient(135deg, #22232a 0%, #151519 100%)',
+    previewAccent: '#FA243C',
+    usesBlur: false,
+  },
+  {
+    id: 'liquid-glass',
+    name: 'Liquid Glass',
+    shortName: 'Glass',
+    tagline: 'iOS 26 specular frost · Optical rims & capsule depth',
+    previewBg: 'linear-gradient(135deg, #27344f 0%, #1a2134 55%, #3d1d34 100%)',
+    previewAccent: '#38BDF8',
+    usesBlur: true,
+  },
+  {
+    id: 'neumorphism',
+    name: 'Neumorphism',
+    shortName: 'Neumorph',
+    tagline: 'Soft 3D extruded pillows & tactile pressed wells',
+    previewBg: 'linear-gradient(135deg, #292e3b 0%, #1c202a 100%)',
+    previewAccent: '#F43F5E',
+    usesBlur: false,
+  },
+  {
+    id: 'obsidian',
+    name: 'Obsidian Satin',
+    shortName: 'Obsidian',
+    tagline: 'Pure AMOLED midnight · High-contrast hairline luxury',
+    previewBg: 'linear-gradient(135deg, #101015 0%, #040406 100%)',
+    previewAccent: '#FA243C',
+    usesBlur: false,
+  },
+  {
+    id: 'prism',
+    name: 'Vivid Prism',
+    shortName: 'Prism',
+    tagline: 'Ambient aurora gradients with satin jewel panels',
+    previewBg: 'linear-gradient(135deg, #241638 0%, #0f1b2d 52%, #2c1022 100%)',
+    previewAccent: '#A855F7',
+    usesBlur: false,
+  },
+];
+
 export interface AppSettings {
   region: string;
   theme: 'dark' | 'light';
+  uiStyle: UiStyleId;
   liquidGlass: boolean;
   sponsorBlock: boolean;
   autoRadio: boolean;
@@ -20,6 +86,7 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   region: 'IN',
   theme: 'dark',
+  uiStyle: 'liquid-glass',
   liquidGlass: true,
   sponsorBlock: true,
   autoRadio: true,
@@ -131,10 +198,27 @@ export function saveSearchHistory(queries: string[]): void {
   safeWrite(KEYS.SEARCH_HISTORY, queries.slice(0, 10));
 }
 
+const VALID_STYLES = new Set<UiStyleId>([
+  'clean',
+  'liquid-glass',
+  'neumorphism',
+  'obsidian',
+  'prism',
+]);
+
 export function loadSettings(): AppSettings {
-  return { ...DEFAULT_SETTINGS, ...safeRead<Partial<AppSettings>>(KEYS.SETTINGS, {}) };
+  const stored = safeRead<Partial<AppSettings>>(KEYS.SETTINGS, {});
+  const merged = { ...DEFAULT_SETTINGS, ...stored };
+  if (!merged.uiStyle || !VALID_STYLES.has(merged.uiStyle)) {
+    merged.uiStyle = merged.liquidGlass ? 'liquid-glass' : 'clean';
+  }
+  merged.liquidGlass = merged.uiStyle === 'liquid-glass';
+  return merged;
 }
 
 export function saveSettings(settings: AppSettings): void {
-  safeWrite(KEYS.SETTINGS, settings);
+  safeWrite(KEYS.SETTINGS, {
+    ...settings,
+    liquidGlass: settings.uiStyle === 'liquid-glass',
+  });
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TrackItem } from '../types/music';
+import { setPlaybackClockTime } from '../utils/playbackClock';
 
 declare global {
   interface Window {
@@ -30,7 +31,9 @@ export function useYouTubePlayer({
 }: UseYouTubePlayerOptions) {
   const playerRef = useRef<any>(null);
   const readyRef = useRef(false);
-  const pendingTrackRef = useRef<string | null>(null);
+  const pendingTrackRef = useRef<{ videoId: string; startSeconds: number; autoplay: boolean } | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
+  const pendingAutoplayRef = useRef<boolean>(true);
   const currentTrackRef = useRef<TrackItem | null>(null);
   const triedAlternatesRef = useRef<string[]>([]);
   const segmentsRef = useRef<SponsorSegment[]>([]);
@@ -40,7 +43,7 @@ export function useYouTubePlayer({
   const [apiReady, setApiReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const currentTimeRef = useRef(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolumeState] = useState(85);
   const [isMuted, setIsMuted] = useState(false);
@@ -92,8 +95,13 @@ export function useYouTubePlayer({
           readyRef.current = true;
           e.target.setVolume(volume);
           if (pendingTrackRef.current) {
-            e.target.loadVideoById(pendingTrackRef.current);
+            const p = pendingTrackRef.current;
             pendingTrackRef.current = null;
+            if (p.autoplay) {
+              e.target.loadVideoById({ videoId: p.videoId, startSeconds: Math.floor(p.startSeconds) });
+            } else {
+              e.target.cueVideoById({ videoId: p.videoId, startSeconds: Math.floor(p.startSeconds) });
+            }
           }
         },
         onStateChange: (e: any) => {
@@ -101,6 +109,26 @@ export function useYouTubePlayer({
           const YTState = window.YT?.PlayerState;
           if (!YTState) return;
           if (state === YTState.PLAYING) {
+            if (pendingSeekRef.current !== null && pendingSeekRef.current > 1) {
+              const targetSec = pendingSeekRef.current;
+              pendingSeekRef.current = null;
+              try {
+                e.target.seekTo(targetSec, true);
+                currentTimeRef.current = targetSec;
+                setPlaybackClockTime(targetSec);
+              } catch {
+                // Ignore
+              }
+            }
+            if (!pendingAutoplayRef.current) {
+              pendingAutoplayRef.current = true;
+              try {
+                e.target.pauseVideo();
+              } catch {
+                // Ignore
+              }
+              return;
+            }
             setIsPlaying(true);
             setIsBuffering(false);
             setStatusNote(null);
@@ -165,8 +193,9 @@ export function useYouTubePlayer({
       try {
         const t = Number(playerRef.current.getCurrentTime() || 0);
         const d = Number(playerRef.current.getDuration?.() || 0);
-        setCurrentTime(t);
-        if (d > 0) setDuration(d);
+        currentTimeRef.current = t;
+        setPlaybackClockTime(t);
+        if (d > 0) setDuration((prev) => (Math.abs(prev - d) > 0.5 ? d : prev));
 
         if (sponsorBlock && isPlaying && segmentsRef.current.length > 0) {
           const hit = segmentsRef.current.find((seg) => t >= seg.start && t < seg.end - 0.5);
@@ -179,29 +208,47 @@ export function useYouTubePlayer({
       } catch {
         // Ignore transient player reads
       }
-    }, 250);
+    }, 350);
     return () => window.clearInterval(timer);
   }, [isPlaying, sponsorBlock]);
 
   const loadTrack = useCallback(
-    async (track: TrackItem) => {
+    async (track: TrackItem, startAtSec = 0, autoplay = true) => {
+      const startSeconds = Math.max(0, startAtSec);
       currentTrackRef.current = track;
       triedAlternatesRef.current = [track.videoId];
       segmentsRef.current = [];
-      setCurrentTime(0);
+      pendingSeekRef.current = startSeconds > 1 ? startSeconds : null;
+      pendingAutoplayRef.current = autoplay;
+      currentTimeRef.current = startSeconds;
+      setPlaybackClockTime(startSeconds);
       setDuration(track.durationSec || 0);
-      setIsBuffering(true);
+      setIsBuffering(autoplay);
       setStatusNote(null);
 
       if (readyRef.current && playerRef.current?.loadVideoById) {
-        playerRef.current.loadVideoById(track.videoId);
+        if (autoplay) {
+          playerRef.current.loadVideoById({
+            videoId: track.videoId,
+            startSeconds: Math.floor(startSeconds),
+          });
+        } else {
+          playerRef.current.cueVideoById?.({
+            videoId: track.videoId,
+            startSeconds: Math.floor(startSeconds),
+          });
+        }
         try {
           playerRef.current.setPlaybackRate?.(playbackRate);
         } catch {
           // Ignore
         }
       } else {
-        pendingTrackRef.current = track.videoId;
+        pendingTrackRef.current = {
+          videoId: track.videoId,
+          startSeconds,
+          autoplay,
+        };
       }
 
       if (sponsorBlock) {
@@ -220,6 +267,7 @@ export function useYouTubePlayer({
 
   const togglePlay = useCallback(() => {
     if (!readyRef.current || !playerRef.current) return;
+    pendingAutoplayRef.current = true;
     if (isPlaying) {
       playerRef.current.pauseVideo();
     } else {
@@ -230,7 +278,8 @@ export function useYouTubePlayer({
   const seekTo = useCallback((seconds: number) => {
     if (!readyRef.current || !playerRef.current?.seekTo) return;
     playerRef.current.seekTo(seconds, true);
-    setCurrentTime(seconds);
+    currentTimeRef.current = seconds;
+    setPlaybackClockTime(seconds);
   }, []);
 
   const setVolume = useCallback((val: number) => {
@@ -276,10 +325,12 @@ export function useYouTubePlayer({
     }
   }, []);
 
+  const getCurrentTime = useCallback(() => currentTimeRef.current, []);
+
   return {
     isPlaying,
     isBuffering,
-    currentTime,
+    getCurrentTime,
     duration,
     volume,
     isMuted,

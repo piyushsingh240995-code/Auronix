@@ -1045,7 +1045,7 @@ export async function resolveAudioDownloadUrl(
 
         const cleanOutTitle = decodeHtmlEntities(detailTitle);
         const cleanOutArtist = decodeHtmlEntities(
-          String(songDetail?.primary_artists || primaryArtist || 'RonzaiMusic')
+          String(songDetail?.primary_artists || primaryArtist || 'Auronix')
         )
           .split(',')[0]
           .trim();
@@ -1146,7 +1146,7 @@ export async function getTrackLyrics(
         url.searchParams.set('duration', String(Math.round(durationSec)));
       }
       const res = await fetch(url.toString(), {
-        headers: { 'User-Agent': 'RonzaiMusic/1.0 (Senpai Ronzai)' },
+        headers: { 'User-Agent': 'Auronix/1.0 (Piyush Singh / Senpai Ronzai)' },
         signal: AbortSignal.timeout(4500),
       });
       if (res.ok) {
@@ -1181,7 +1181,7 @@ export async function getTrackLyrics(
       const searchUrl = new URL('https://lrclib.net/api/search');
       searchUrl.searchParams.set('q', `${cleanTitle} ${primaryArtist}`);
       const res = await fetch(searchUrl.toString(), {
-        headers: { 'User-Agent': 'RonzaiMusic/1.0 (Senpai Ronzai)' },
+        headers: { 'User-Agent': 'Auronix/1.0 (Piyush Singh / Senpai Ronzai)' },
         signal: AbortSignal.timeout(4500),
       });
       if (res.ok) {

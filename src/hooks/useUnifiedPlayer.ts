@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DownloadFormat, TrackItem } from '../types/music';
 import { getBestLocalDownloadForVideo, getDownloadedRecord } from '../utils/downloadStore';
+import { setPlaybackClockTime } from '../utils/playbackClock';
 import { useYouTubePlayer } from './useYouTubePlayer';
 
 export interface LocalMediaSource {
@@ -49,7 +50,7 @@ export function useUnifiedPlayer({
 
   const [localPlaying, setLocalPlaying] = useState(false);
   const [localBuffering, setLocalBuffering] = useState(false);
-  const [localTime, setLocalTime] = useState(0);
+  const localTimeRef = useRef(0);
   const [localDuration, setLocalDuration] = useState(0);
   const [localStatusNote, setLocalStatusNote] = useState<string | null>(null);
 
@@ -68,7 +69,8 @@ export function useUnifiedPlayer({
     }
     setLocalPlaying(false);
     setLocalBuffering(false);
-    setLocalTime(0);
+    localTimeRef.current = 0;
+    setPlaybackClockTime(0);
     setLocalDuration(0);
     setLocalFormat(null);
     setLocalStatusNote(null);
@@ -90,7 +92,7 @@ export function useUnifiedPlayer({
   }, [activeMode, playbackRate, yt.isMuted, yt.volume]);
 
   const startLocalBlobPlayback = useCallback(
-    async (track: TrackItem, format: DownloadFormat, blob: Blob) => {
+    async (track: TrackItem, format: DownloadFormat, blob: Blob, startAtSec = 0, autoplay = true) => {
       // Unconditionally pause YouTube player before local playback
       yt.pause();
       cleanupLocalMedia();
@@ -98,7 +100,7 @@ export function useUnifiedPlayer({
       activeModeRef.current = 'local';
       setActiveMode('local');
       setLocalFormat(format);
-      setLocalBuffering(true);
+      setLocalBuffering(autoplay);
       setLocalDuration(track.durationSec || 0);
       setLocalStatusNote(`Offline ${format.toUpperCase()}`);
 
@@ -124,9 +126,17 @@ export function useUnifiedPlayer({
         if (Number.isFinite(el.duration) && el.duration > 0) {
           setLocalDuration(el.duration);
         }
+        if (startAtSec > 1) {
+          const clamped = Math.min(startAtSec, Number.isFinite(el.duration) ? el.duration : startAtSec);
+          el.currentTime = clamped;
+          localTimeRef.current = clamped;
+          setPlaybackClockTime(clamped);
+        }
       };
       el.ontimeupdate = () => {
-        setLocalTime(el.currentTime || 0);
+        const t = el.currentTime || 0;
+        localTimeRef.current = t;
+        setPlaybackClockTime(t);
       };
       el.onplay = () => {
         setLocalPlaying(true);
@@ -153,29 +163,31 @@ export function useUnifiedPlayer({
         cleanupLocalMedia();
         activeModeRef.current = 'youtube';
         setActiveMode('youtube');
-        yt.loadTrack(track);
+        yt.loadTrack(track, startAtSec, autoplay);
       };
 
       localMediaRef.current = el;
       el.src = url;
-      try {
-        await el.play();
-      } catch {
-        setLocalBuffering(false);
+      if (autoplay) {
+        try {
+          await el.play();
+        } catch {
+          setLocalBuffering(false);
+        }
       }
     },
     [cleanupLocalMedia, playbackRate, yt]
   );
 
   const loadTrack = useCallback(
-    async (track: TrackItem, preferredDownloadId?: string) => {
+    async (track: TrackItem, preferredDownloadId?: string, startAtSec = 0, autoplay = true) => {
       // Check if an explicit downloaded file ID was clicked or if track exists offline
       const record = preferredDownloadId
         ? await getDownloadedRecord(preferredDownloadId)
         : await getBestLocalDownloadForVideo(track.videoId);
 
       if (record && record.blob && record.blob.size > 0) {
-        await startLocalBlobPlayback(track, record.format, record.blob);
+        await startLocalBlobPlayback(track, record.format, record.blob, startAtSec, autoplay);
         return;
       }
 
@@ -183,7 +195,7 @@ export function useUnifiedPlayer({
       cleanupLocalMedia();
       activeModeRef.current = 'youtube';
       setActiveMode('youtube');
-      yt.loadTrack(track);
+      yt.loadTrack(track, startAtSec, autoplay);
     },
     [cleanupLocalMedia, startLocalBlobPlayback, yt]
   );
@@ -225,7 +237,8 @@ export function useUnifiedPlayer({
         if (!el) return;
         const clamped = Math.max(0, Math.min(seconds, Number.isFinite(el.duration) ? el.duration : seconds));
         el.currentTime = clamped;
-        setLocalTime(clamped);
+        localTimeRef.current = clamped;
+        setPlaybackClockTime(clamped);
         return;
       }
       yt.seekTo(seconds);
@@ -233,13 +246,17 @@ export function useUnifiedPlayer({
     [yt]
   );
 
+  const getCurrentTime = useCallback(() => {
+    return activeModeRef.current === 'local' ? localTimeRef.current : yt.getCurrentTime();
+  }, [yt]);
+
   return {
     activeMode,
     localFormat,
     localVideoElement,
     isPlaying: activeMode === 'local' ? localPlaying : yt.isPlaying,
     isBuffering: activeMode === 'local' ? localBuffering : yt.isBuffering,
-    currentTime: activeMode === 'local' ? localTime : yt.currentTime,
+    getCurrentTime,
     duration: activeMode === 'local' ? localDuration : yt.duration,
     volume: yt.volume,
     isMuted: yt.isMuted,

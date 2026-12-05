@@ -11,11 +11,9 @@ import {
   Share2,
   Users,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { SyncConnectionStatus } from '../hooks/useListenTogether';
 import type { ListenTogetherChatMessage, ListenTogetherRoomState } from '../types/music';
-import { APPLE_EASE, APPLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
 import { CoverArt } from './CoverArt';
 
 interface ListenTogetherViewProps {
@@ -68,7 +66,7 @@ export function ListenTogetherView({
   onSendMessage,
   onToast,
 }: ListenTogetherViewProps) {
-  const [displayName, setDisplayName] = useState(initialDisplayName);
+  const [displayName, setDisplayName] = useState(initialDisplayName || 'Listener');
   const [codeChars, setCodeChars] = useState<string[]>(() => {
     const clean = initialRoomCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, CODE_CHARS_LEN);
     return Array.from({ length: CODE_CHARS_LEN }, (_, idx) => clean[idx] || '');
@@ -78,7 +76,7 @@ export function ListenTogetherView({
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
-    if (!displayName && initialDisplayName) {
+    if (initialDisplayName && (displayName === '' || displayName === 'Listener')) {
       setDisplayName(initialDisplayName);
     }
   }, [displayName, initialDisplayName]);
@@ -92,10 +90,16 @@ export function ListenTogetherView({
 
   const joinedCode = codeChars.join('');
   const isCodeComplete = joinedCode.length === CODE_CHARS_LEN;
-  const canSubmit = status === 'connected' && displayName.trim().length > 0;
+  const effectiveName = displayName.trim() || 'Listener';
+
+  const extractRoomCode = (raw: string) => {
+    const roomParamMatch = raw.match(/[?&]room=([a-zA-Z0-9]{8})/i);
+    if (roomParamMatch) return roomParamMatch[1].toUpperCase();
+    return raw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  };
 
   const handleBoxChange = (idx: number, raw: string) => {
-    const cleaned = raw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const cleaned = extractRoomCode(raw);
     if (!cleaned) {
       setCodeChars((prev) => {
         const next = [...prev];
@@ -141,11 +145,14 @@ export function ListenTogetherView({
       inputRefs.current[idx - 1]?.focus();
     } else if (e.key === 'ArrowRight' && idx < CODE_CHARS_LEN - 1) {
       inputRefs.current[idx + 1]?.focus();
+    } else if (e.key === 'Enter' && isCodeComplete) {
+      e.preventDefault();
+      onJoinRoom(joinedCode, effectiveName);
     }
   };
 
   const handleBoxPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData('text').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const pasted = extractRoomCode(e.clipboardData.getData('text'));
     if (!pasted) return;
     e.preventDefault();
     const sliced = pasted.slice(0, CODE_CHARS_LEN);
@@ -172,8 +179,8 @@ export function ListenTogetherView({
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'Join my RonzaiMusic Listen Together room',
-          text: `Listen together on RonzaiMusic! Room code: ${formatRoomCode(room.code)}`,
+          title: 'Join my Auronix Listen Together room',
+          text: `Listen together on Auronix! Room code: ${formatRoomCode(room.code)}`,
           url: shareUrl,
         });
         return;
@@ -187,13 +194,13 @@ export function ListenTogetherView({
 
   return (
     <div className="max-w-xl mx-auto space-y-6 pb-16">
-      {/* Header matching Apple / Metrolist reference rhythm */}
+      {/* Header */}
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-slate-700 dark:text-white cursor-pointer"
+            className="glass-pill min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-slate-700 dark:text-white active:scale-95 transition-transform cursor-pointer"
             aria-label="Go back"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -202,7 +209,7 @@ export function ListenTogetherView({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-neutral-200 cursor-pointer"
+            className="glass-pill inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full text-xs font-semibold text-slate-700 dark:text-neutral-200 active:scale-95 transition-transform cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Settings</span>
@@ -227,13 +234,13 @@ export function ListenTogetherView({
         </div>
       </div>
 
-      {/* Connection Status Card */}
+      {/* Sync Engine Card */}
       <div className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <span
             className={`w-2.5 h-2.5 rounded-full shrink-0 ${
               status === 'connected'
-                ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]'
+                ? 'bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.75)]'
                 : status === 'connecting'
                   ? 'bg-amber-400 animate-pulse'
                   : 'bg-slate-400'
@@ -242,13 +249,13 @@ export function ListenTogetherView({
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
               {status === 'connected'
-                ? 'Connected'
+                ? 'Live Sync Connected'
                 : status === 'connecting'
-                  ? 'Connecting...'
-                  : 'Not connected'}
+                  ? 'Ready (Syncing Live Channel...)'
+                  : 'Offline · Tap Reconnect'}
             </p>
             <p className="text-xs text-slate-500 dark:text-neutral-400 truncate">
-              RonzaiMusic Live Sync · Real-time WebSocket
+              Auronix Sync · WebSocket + Live SSE + Poll Backup
             </p>
           </div>
         </div>
@@ -256,9 +263,9 @@ export function ListenTogetherView({
         <button
           type="button"
           onClick={status === 'connected' ? onDisconnect : onConnect}
-          className="px-4 py-1.5 rounded-full text-xs font-semibold text-slate-900 dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          className="glass-pill px-4 min-h-[38px] rounded-full text-xs font-semibold text-slate-900 dark:text-white active:scale-95 transition-transform cursor-pointer shrink-0"
         >
-          {status === 'connected' ? 'Disconnect' : 'Connect'}
+          {status === 'connected' ? 'Disconnect' : 'Reconnect'}
         </button>
       </div>
 
@@ -268,18 +275,9 @@ export function ListenTogetherView({
         </div>
       )}
 
-      <AnimatePresence mode="wait" initial={false}>
-      {/* Lobby View (Not inside an active room yet) */}
+      {/* Lobby View */}
       {!room ? (
-        <motion.div
-          key="lt-lobby"
-          initial={{ opacity: 0, y: 14, scale: 0.99 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, scale: 0.99 }}
-          transition={APPLE_SPRING}
-          className="space-y-6"
-        >
-          {/* Display Name Input */}
+        <div className="space-y-6 animate-view-enter">
           <div className="space-y-2">
             <label
               htmlFor="lt-display-name"
@@ -301,21 +299,17 @@ export function ListenTogetherView({
             </p>
           </div>
 
-          {/* Create Room Primary CTA */}
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: canSubmit ? 0.97 : 1 }}
-            disabled={!canSubmit}
-            onClick={() => onCreateRoom(displayName.trim())}
-            className="w-full h-12 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-semibold text-sm hover:opacity-95 transition-opacity disabled:opacity-40 cursor-pointer shadow-lg"
+            onClick={() => onCreateRoom(effectiveName)}
+            className="w-full h-12 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-semibold text-sm hover:opacity-95 active:scale-[0.98] transition-transform cursor-pointer shadow-lg"
           >
             Create room
-          </motion.button>
+          </button>
 
-          {/* Divider */}
           <div className="relative flex items-center justify-center py-1">
             <div className="w-full border-t border-black/[0.08] dark:border-white/[0.08]" />
-            <span className="px-4 text-xs font-medium text-slate-500 dark:text-neutral-400 bg-[#FAFAFC] dark:bg-[#121215] whitespace-nowrap">
+            <span className="px-4 text-xs font-medium text-slate-500 dark:text-neutral-400 bg-transparent whitespace-nowrap">
               or join with a code
             </span>
             <div className="w-full border-t border-black/[0.08] dark:border-white/[0.08]" />
@@ -324,13 +318,11 @@ export function ListenTogetherView({
           {/* 8-Box Room Code Input */}
           <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             {codeChars.map((ch, idx) => (
-              <motion.input
+              <input
                 key={idx}
                 ref={(el) => {
                   inputRefs.current[idx] = el;
                 }}
-                whileFocus={{ scale: 1.06 }}
-                transition={SNAPPY_SPRING}
                 type="text"
                 inputMode="text"
                 autoCapitalize="characters"
@@ -340,37 +332,27 @@ export function ListenTogetherView({
                 onKeyDown={(e) => handleBoxKeyDown(idx, e)}
                 onPaste={handleBoxPaste}
                 aria-label={`Room code character ${idx + 1}`}
-                className="glass-input w-9 h-12 sm:w-12 sm:h-14 text-center font-mono-tabular text-base sm:text-lg font-bold uppercase rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
+                className="glass-input w-9 h-12 sm:w-12 sm:h-14 text-center font-mono-tabular text-base sm:text-lg font-bold uppercase rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C] transition-shadow"
               />
             ))}
           </div>
 
-          {/* Join Room CTA */}
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: canSubmit && isCodeComplete ? 0.97 : 1 }}
-            disabled={!canSubmit || !isCodeComplete}
-            onClick={() => onJoinRoom(joinedCode, displayName.trim())}
-            className="w-full h-12 rounded-full bg-[#FA243C] text-white font-semibold text-sm hover:brightness-110 transition-all disabled:opacity-35 cursor-pointer shadow-lg shadow-[#FA243C]/25"
+            disabled={!isCodeComplete}
+            onClick={() => onJoinRoom(joinedCode, effectiveName)}
+            className="w-full h-12 rounded-full bg-[#FA243C] text-white font-semibold text-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-35 cursor-pointer shadow-lg shadow-[#FA243C]/25"
           >
             Join room
-          </motion.button>
+          </button>
 
           <p className="text-center text-xs text-slate-500 dark:text-neutral-400">
-            Powered by RonzaiMusic Real-Time WebSockets · Syncs tracks, play/pause, and timestamp live.
+            Powered by Auronix Live Sync · Syncs tracks, play/pause, chat, and timestamp live.
           </p>
-        </motion.div>
+        </div>
       ) : (
         /* Active Room View */
-        <motion.div
-          key={`lt-room-${room.code}`}
-          initial={{ opacity: 0, y: 14, scale: 0.99 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -10, scale: 0.99 }}
-          transition={APPLE_SPRING}
-          className="space-y-6"
-        >
-          {/* Room Code Banner */}
+        <div className="space-y-6 animate-view-enter">
           <div className="glass-card rounded-3xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -390,7 +372,7 @@ export function ListenTogetherView({
                 <button
                   type="button"
                   onClick={onResync}
-                  className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#FA243C] cursor-pointer"
+                  className="glass-pill inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full text-xs font-semibold text-[#FA243C] active:scale-95 transition-transform cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Sync Now</span>
@@ -402,7 +384,7 @@ export function ListenTogetherView({
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-slate-700 dark:text-white cursor-pointer"
+                className="glass-pill w-11 h-11 rounded-full flex items-center justify-center text-slate-700 dark:text-white active:scale-90 transition-transform cursor-pointer"
                 title="Copy room code"
                 aria-label="Copy room code"
               >
@@ -412,7 +394,7 @@ export function ListenTogetherView({
               <button
                 type="button"
                 onClick={handleShareRoom}
-                className="glass-pill inline-flex items-center gap-2 px-4 h-10 rounded-full text-xs font-semibold text-slate-700 dark:text-white cursor-pointer"
+                className="glass-pill inline-flex items-center gap-2 px-4 h-11 rounded-full text-xs font-semibold text-slate-700 dark:text-white active:scale-95 transition-transform cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Share Invite Link</span>
@@ -441,12 +423,22 @@ export function ListenTogetherView({
                     {room.track.artistText}
                   </p>
                 </div>
-                {room.isPlaying && (
-                  <div className="flex items-end gap-0.5 h-4 pr-1 shrink-0" aria-hidden="true">
-                    <span className="eq-bar w-0.5 h-full bg-[#FA243C] rounded-full" />
-                    <span className="eq-bar w-0.5 h-3 bg-[#FA243C] rounded-full" style={{ animationDelay: '0.2s' }} />
-                    <span className="eq-bar w-0.5 h-3.5 bg-[#FA243C] rounded-full" style={{ animationDelay: '0.4s' }} />
-                  </div>
+                {!isHost ? (
+                  <button
+                    type="button"
+                    onClick={onResync}
+                    className="px-4 min-h-[38px] rounded-full bg-[#FA243C] text-white text-xs font-semibold shrink-0 cursor-pointer hover:brightness-110 active:scale-95 transition-transform"
+                  >
+                    Play Sync
+                  </button>
+                ) : (
+                  room.isPlaying && (
+                    <div className="flex items-end gap-0.5 h-4 pr-1 shrink-0" aria-hidden="true">
+                      <span className="eq-bar w-0.5 h-full bg-[#FA243C] rounded-full" />
+                      <span className="eq-bar w-0.5 h-3 bg-[#FA243C] rounded-full" style={{ animationDelay: '0.2s' }} />
+                      <span className="eq-bar w-0.5 h-3.5 bg-[#FA243C] rounded-full" style={{ animationDelay: '0.4s' }} />
+                    </div>
+                  )
                 )}
               </>
             ) : (
@@ -454,7 +446,7 @@ export function ListenTogetherView({
                 <Disc3 className="w-5 h-5 text-[#FA243C]" />
                 <p className="text-xs font-medium">
                   {isHost
-                    ? 'Play any song in RonzaiMusic to stream it together with everyone in this room.'
+                    ? 'Play any song in Auronix to stream it together with everyone in this room.'
                     : 'Waiting for host to play a track...'}
                 </p>
               </div>
@@ -476,42 +468,36 @@ export function ListenTogetherView({
             </div>
 
             <div className="space-y-2">
-              <AnimatePresence initial={false}>
-                {room.participants.map((p) => {
-                  const isSelf = p.id === participantId;
-                  return (
-                    <motion.div
-                      key={p.id}
-                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, x: -12, scale: 0.96 }}
-                      transition={APPLE_SPRING}
-                      className="flex items-center gap-3 p-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04]"
-                    >
-                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FA243C]/85 to-[#991B2D] text-white font-bold text-sm flex items-center justify-center shrink-0 uppercase">
-                        {p.name.charAt(0) || 'L'}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                            {p.name}
+              {room.participants.map((p) => {
+                const isSelf = p.id === participantId;
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-3 p-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04]"
+                  >
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FA243C]/85 to-[#991B2D] text-white font-bold text-sm flex items-center justify-center shrink-0 uppercase">
+                      {p.name.charAt(0) || 'L'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {p.name}
+                        </span>
+                        {p.isHost && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#FA243C]/15 text-[#FA243C] text-[10px] font-bold">
+                            host
                           </span>
-                          {p.isHost && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#FA243C]/15 text-[#FA243C] text-[10px] font-bold">
-                              host
-                            </span>
-                          )}
-                        </div>
-                        {isSelf && (
-                          <p className="text-[11px] text-slate-500 dark:text-neutral-400">
-                            you
-                          </p>
                         )}
                       </div>
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
+                      {isSelf && (
+                        <p className="text-[11px] text-slate-500 dark:text-neutral-400">
+                          you
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -523,48 +509,40 @@ export function ListenTogetherView({
               </p>
               <div className="flex items-center gap-1">
                 {QUICK_REACTIONS.map((emoji) => (
-                  <motion.button
+                  <button
                     key={emoji}
                     type="button"
-                    whileHover={{ scale: 1.24 }}
-                    whileTap={{ scale: 0.8 }}
-                    transition={SNAPPY_SPRING}
                     onClick={() => onSendMessage(emoji)}
-                    className="w-7 h-7 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-sm flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-sm flex items-center justify-center active:scale-75 transition-transform cursor-pointer"
                     aria-label={`Send ${emoji} reaction`}
                   >
                     {emoji}
-                  </motion.button>
+                  </button>
                 ))}
               </div>
             </div>
 
             {messages.length > 0 && (
               <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
-                <AnimatePresence initial={false}>
-                  {messages.map((m) => (
-                    <motion.div
-                      key={m.id}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.16, ease: APPLE_EASE }}
-                      className={`text-xs ${
-                        m.kind === 'system'
-                          ? 'text-slate-500 dark:text-neutral-400 italic'
-                          : 'text-slate-800 dark:text-neutral-200'
-                      }`}
-                    >
-                      {m.kind === 'chat' ? (
-                        <>
-                          <span className="font-semibold text-[#FA243C]">{m.senderName}: </span>
-                          <span>{m.text}</span>
-                        </>
-                      ) : (
+                {messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`text-xs ${
+                      m.kind === 'system'
+                        ? 'text-slate-500 dark:text-neutral-400 italic'
+                        : 'text-slate-800 dark:text-neutral-200'
+                    }`}
+                  >
+                    {m.kind === 'chat' ? (
+                      <>
+                        <span className="font-semibold text-[#FA243C]">{m.senderName}: </span>
                         <span>{m.text}</span>
-                      )}
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+                      </>
+                    ) : (
+                      <span>{m.text}</span>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -583,35 +561,31 @@ export function ListenTogetherView({
                 maxLength={180}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder="Say something to the room..."
-                className="glass-input flex-1 h-9 px-3.5 rounded-full text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
+                className="glass-input flex-1 h-10 px-4 rounded-full text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
               />
-              <motion.button
+              <button
                 type="submit"
-                whileTap={{ scale: 0.88 }}
                 disabled={!chatText.trim()}
-                className="w-9 h-9 rounded-full bg-[#FA243C] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-full bg-[#FA243C] text-white flex items-center justify-center disabled:opacity-40 active:scale-90 transition-transform cursor-pointer shrink-0"
                 aria-label="Send message"
               >
                 <Send className="w-3.5 h-3.5" />
-              </motion.button>
+              </button>
             </form>
           </div>
 
-          {/* Leave Room Action */}
           <div className="flex items-center gap-3">
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.94 }}
               onClick={onLeaveRoom}
-              className="glass-pill inline-flex items-center gap-2 px-5 h-11 rounded-full text-xs font-semibold text-slate-900 dark:text-white hover:text-[#FA243C] cursor-pointer"
+              className="glass-pill inline-flex items-center gap-2 px-5 h-11 rounded-full text-xs font-semibold text-slate-900 dark:text-white hover:text-[#FA243C] active:scale-95 transition-transform cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Leave room</span>
-            </motion.button>
+            </button>
           </div>
-        </motion.div>
+        </div>
       )}
-      </AnimatePresence>
     </div>
   );
 }

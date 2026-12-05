@@ -4,7 +4,6 @@ import {
   Check,
   Cloud,
   Download,
-  Droplets,
   Globe,
   HardDriveDownload,
   Heart,
@@ -14,6 +13,7 @@ import {
   LogIn,
   LogOut,
   Moon,
+  Palette,
   Pause,
   Play,
   Plus,
@@ -23,10 +23,9 @@ import {
   Sun,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
-import { APPLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
 import type {
   AlbumDetail,
   ArtistDetail,
@@ -39,7 +38,7 @@ import type {
   UserPlaylist,
 } from '../types/music';
 import { formatBytes } from '../utils/downloadStore';
-import type { AppSettings } from '../utils/libraryStorage';
+import { UI_STYLES, type AppSettings, type UiStyleId } from '../utils/libraryStorage';
 import { CoverArt } from './CoverArt';
 import { TrackRow } from './TrackRow';
 
@@ -73,6 +72,7 @@ function CollectionCover({
             key={`${src}-${i}`}
             src={src}
             alt=""
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
@@ -115,7 +115,7 @@ function CollectionCover({
   );
 }
 
-/** Open Breathing Apple Music Editorial Header (Unboxed Ambient Canvas) */
+/** Open Breathing Editorial Header (Zero-blur lightweight ambient wash) */
 function CollectionHeader({
   badge,
   title,
@@ -130,29 +130,19 @@ function CollectionHeader({
   onShufflePlay,
   extraActions,
 }: CollectionHeaderProps) {
-  const heroBg = thumbnail || collageThumbnails?.[0];
-
   return (
     <div className="relative overflow-hidden -mx-4 sm:-mx-6 lg:-mx-10 px-4 sm:px-6 lg:px-10 pt-2 pb-8 border-b border-black/[0.06] dark:border-white/[0.07]">
-      {heroBg && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <img
-            src={heroBg}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover animate-ambient-drift blur-[110px] opacity-25 dark:opacity-35 saturate-200"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#FAFAFC] via-[#FAFAFC]/75 to-transparent dark:from-[#121215] dark:via-[#121215]/75 dark:to-transparent" />
-        </div>
-      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#FA243C]/[0.09] via-transparent to-transparent dark:from-[#FA243C]/[0.14]"
+      />
 
       <div className="relative z-10 space-y-5">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/[0.06] dark:bg-white/[0.1] text-xs font-semibold text-slate-800 dark:text-white hover:bg-black/10 dark:hover:bg-white/[0.16] cursor-pointer whitespace-nowrap"
+            className="glass-pill inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full text-xs font-semibold text-slate-800 dark:text-white active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -192,7 +182,7 @@ function CollectionHeader({
                   <button
                     type="button"
                     onClick={onPlayAll}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#FA243C] hover:brightness-110 text-white text-xs sm:text-sm font-semibold cursor-pointer shadow-lg shadow-[#FA243C]/25 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-6 h-11 rounded-full bg-[#FA243C] hover:brightness-110 active:scale-95 text-white text-xs sm:text-sm font-semibold cursor-pointer shadow-lg shadow-[#FA243C]/25 whitespace-nowrap shrink-0 transition-transform"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Play</span>
@@ -202,7 +192,7 @@ function CollectionHeader({
                   <button
                     type="button"
                     onClick={onShufflePlay}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/10 dark:hover:bg-white/[0.16] text-slate-900 dark:text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    className="glass-pill inline-flex items-center gap-2 px-5 h-11 rounded-full text-slate-900 dark:text-white text-xs sm:text-sm font-semibold active:scale-95 cursor-pointer whitespace-nowrap shrink-0 transition-transform"
                   >
                     <Shuffle className="w-4 h-4 text-[#FA243C]" />
                     <span>Shuffle</span>
@@ -265,7 +255,7 @@ export function PlaylistsHubView({
         <button
           type="button"
           onClick={onCreatePlaylist}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FA243C] hover:brightness-110 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full bg-[#FA243C] hover:brightness-110 active:scale-95 text-white text-xs font-semibold cursor-pointer whitespace-nowrap transition-transform"
         >
           <Plus className="w-4 h-4" />
           <span>New Playlist</span>
@@ -286,14 +276,11 @@ export function PlaylistsHubView({
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <motion.button
+            <button
               key={item.id}
               type="button"
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.97 }}
-              transition={SNAPPY_SPRING}
               onClick={() => onOpenSection(item.id)}
-              className="group p-4 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between text-left transition-colors cursor-pointer"
+              className="glass-card group p-4 rounded-2xl flex items-center justify-between text-left transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
             >
               <span className="flex items-center gap-3.5 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-[#FA243C]/12 text-[#FA243C] flex items-center justify-center shrink-0">
@@ -308,13 +295,13 @@ export function PlaylistsHubView({
                   </span>
                 </span>
               </span>
-            </motion.button>
+            </button>
           );
         })}
       </div>
 
       {/* Playlists Grid */}
-      <section className="space-y-4">
+      <section className="perf-section space-y-4">
         <h2 className="text-[20px] font-bold text-slate-900 dark:text-white tracking-tight border-b border-black/[0.06] dark:border-white/[0.07] pb-2">
           Playlists ({playlists.length})
         </h2>
@@ -346,6 +333,7 @@ export function PlaylistsHubView({
                             key={`${src}-${i}`}
                             src={src}
                             alt=""
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
@@ -372,7 +360,7 @@ export function PlaylistsHubView({
                         e.stopPropagation();
                         onDeletePlaylist(pl.id);
                       }}
-                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white hover:bg-[#FA243C] opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
+                      className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white hover:bg-[#FA243C] sm:opacity-0 sm:group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer"
                       title="Delete playlist"
                       aria-label={`Delete playlist ${pl.name}`}
                     >
@@ -469,7 +457,7 @@ export function AlbumOrPlaylistView({
       />
 
       {data.tracks.length === 0 ? (
-        <div className="rounded-xl p-10 text-center bg-black/[0.03] dark:bg-white/[0.03]">
+        <div className="glass-card rounded-xl p-10 text-center">
           <p className="text-sm font-medium text-slate-700 dark:text-neutral-300">
             No playable tracks found in this collection.
           </p>
@@ -556,7 +544,7 @@ export function ArtistView({
       />
 
       {artist.topSongs.length > 0 && (
-        <section className="space-y-3">
+        <section className="perf-section space-y-3">
           <h2 className="text-[20px] font-bold text-slate-900 dark:text-white tracking-tight">
             Top Songs
           </h2>
@@ -583,7 +571,7 @@ export function ArtistView({
       )}
 
       {(artist.albums.length > 0 || artist.singles.length > 0) && (
-        <section className="space-y-4">
+        <section className="perf-section space-y-4">
           <h2 className="text-[20px] font-bold text-slate-900 dark:text-white tracking-tight border-b border-black/[0.06] dark:border-white/[0.07] pb-2">
             Albums &amp; Singles
           </h2>
@@ -593,13 +581,13 @@ export function ArtistView({
                 key={item.id}
                 type="button"
                 onClick={() => onCardClick(item)}
-                className="group text-left cursor-pointer transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1"
+                className="group text-left cursor-pointer transition-transform duration-200 hover:-translate-y-1 active:scale-[0.98]"
               >
                 <div className="aspect-square mb-2.5 rounded-[12px] overflow-hidden shadow-[0_10px_28px_rgba(0,0,0,0.16)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                   <CoverArt
                     src={item.thumbnail}
                     alt={item.title}
-                    className="w-full h-full transition-transform duration-500 group-hover:scale-[1.05]"
+                    className="w-full h-full transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 </div>
                 <h3 className="text-[13.5px] font-semibold text-slate-900 dark:text-white truncate">
@@ -712,7 +700,7 @@ export function LibraryView({
       ? 'Personal Favorites'
       : mode === 'history'
         ? 'Playback History'
-        : playlist?.description || 'RonzaiMusic Playlist';
+        : playlist?.description || 'Auronix Playlist';
 
   const collageThumbnails = useMemo(() => {
     const distinct: string[] = [];
@@ -755,10 +743,10 @@ export function LibraryView({
               <button
                 type="button"
                 onClick={() => setShowAddSongs((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-4 h-11 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   showAddSongs
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
-                    : 'bg-black/[0.06] dark:bg-white/[0.1] text-slate-900 dark:text-white hover:bg-black/10 dark:hover:bg-white/[0.16]'
+                    : 'glass-pill text-slate-900 dark:text-white'
                 }`}
               >
                 <Plus className="w-4 h-4" />
@@ -769,7 +757,7 @@ export function LibraryView({
                 <button
                   type="button"
                   onClick={() => onDeletePlaylist(playlist.id)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-xs font-medium text-slate-600 dark:text-neutral-300 hover:text-[#FA243C] cursor-pointer whitespace-nowrap shrink-0"
+                  className="glass-pill inline-flex items-center gap-1.5 px-4 h-11 rounded-full text-xs font-medium text-slate-600 dark:text-neutral-300 hover:text-[#FA243C] cursor-pointer whitespace-nowrap shrink-0"
                   title="Delete playlist"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -782,13 +770,13 @@ export function LibraryView({
       />
 
       {tracks.length === 0 ? (
-        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.03] p-10 text-center space-y-2">
+        <div className="glass-card rounded-xl p-10 text-center space-y-2">
           <p className="text-sm font-semibold text-slate-900 dark:text-white">
             {mode === 'user-playlist' ? 'This playlist is empty' : 'No tracks here yet'}
           </p>
           <p className="text-xs text-slate-500 dark:text-neutral-400">
             {mode === 'user-playlist'
-              ? 'Search songs below or tap + on any track anywhere in RonzaiMusic.'
+              ? 'Search songs below or tap + on any track anywhere in Auronix.'
               : 'Tap the heart or + icon on any track to save it here.'}
           </p>
         </div>
@@ -818,7 +806,7 @@ export function LibraryView({
                   <button
                     type="button"
                     onClick={() => onRemoveFromPlaylist(playlist.id, track.videoId)}
-                    className="p-2 text-slate-400 hover:text-[#FA243C] cursor-pointer shrink-0"
+                    className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FA243C] cursor-pointer shrink-0"
                     title="Remove from playlist"
                     aria-label={`Remove ${track.title} from playlist`}
                   >
@@ -831,16 +819,9 @@ export function LibraryView({
         </div>
       )}
 
-      {/* Spotify-style Inline "Add songs to this playlist" Builder */}
-      <AnimatePresence>
-        {mode === 'user-playlist' && playlist && showAddSongs && onAddTrackToPlaylist && (
-          <motion.section
-            initial={{ opacity: 0, y: 12, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.985 }}
-            transition={APPLE_SPRING}
-            className="rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.025] p-5 sm:p-6 space-y-4"
-          >
+      {/* Inline "Add songs to this playlist" Builder */}
+      {mode === 'user-playlist' && playlist && showAddSongs && onAddTrackToPlaylist && (
+        <section className="glass-card animate-view-enter rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
@@ -853,7 +834,7 @@ export function LibraryView({
             <button
               type="button"
               onClick={() => setShowAddSongs(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               aria-label="Close song finder"
             >
               <X className="w-4 h-4" />
@@ -867,7 +848,7 @@ export function LibraryView({
               value={finderQuery}
               onChange={(e) => setFinderQuery(e.target.value)}
               placeholder="Search for songs or artists..."
-              className="w-full h-10 pl-10 pr-9 rounded-lg border border-black/10 dark:border-white/10 bg-white dark:bg-[#18181A] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
+              className="glass-input w-full h-11 pl-10 pr-9 rounded-xl text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
             />
             {finderQuery && (
               <button
@@ -942,7 +923,7 @@ export function LibraryView({
                           onAddTrackToPlaylist(playlist.id, item);
                         }
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                         isAdded
                           ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-[#FA243C]/15 hover:text-[#FA243C]'
                           : 'border border-slate-300 dark:border-white/20 text-slate-800 dark:text-white hover:border-[#FA243C] hover:bg-[#FA243C] hover:text-white'
@@ -965,9 +946,8 @@ export function LibraryView({
               })}
             </div>
           )}
-        </motion.section>
+        </section>
       )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -1034,7 +1014,7 @@ export function DownloadsView({
           <button
             type="button"
             onClick={() => onPlayOffline(filtered[0], filtered)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FA243C] hover:brightness-110 text-white text-xs font-semibold cursor-pointer self-start sm:self-auto whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 h-11 rounded-full bg-[#FA243C] hover:brightness-110 active:scale-95 text-white text-xs font-semibold cursor-pointer self-start sm:self-auto whitespace-nowrap transition-transform"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>Play Offline</span>
@@ -1051,20 +1031,13 @@ export function DownloadsView({
                 key={f.id}
                 type="button"
                 onClick={() => setFormatFilter(f.id)}
-                className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'text-slate-900 dark:text-white'
+                    ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="downloads-format-pill"
-                    transition={SNAPPY_SPRING}
-                    className="absolute inset-0 rounded-lg bg-white dark:bg-white/[0.16] shadow-sm"
-                  />
-                )}
-                <span className="relative z-10">{f.label}</span>
+                {f.label}
               </button>
             );
           })}
@@ -1072,13 +1045,13 @@ export function DownloadsView({
       )}
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.03] p-12 text-center space-y-2">
+        <div className="glass-card rounded-2xl p-12 text-center space-y-2">
           <HardDriveDownload className="w-8 h-8 text-slate-400 mx-auto" />
           <p className="text-sm font-semibold text-slate-900 dark:text-white">
             {items.length === 0 ? 'No downloaded tracks yet' : `No ${formatFilter.toUpperCase()} downloads`}
           </p>
           <p className="text-xs text-slate-500 dark:text-neutral-400 max-w-md mx-auto">
-            Tap Download on any verified song to save it in Lossless FLAC, M4A, MP3, or MP4 for offline playback inside RonzaiMusic.
+            Tap Download on any verified song to save it in Lossless FLAC, M4A, MP3, or MP4 for offline playback inside Auronix.
           </p>
         </div>
       ) : (
@@ -1156,7 +1129,7 @@ export function DownloadsView({
                   <button
                     type="button"
                     onClick={() => onSaveToDisk(item)}
-                    className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/[0.08] cursor-pointer"
+                    className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/[0.08] cursor-pointer"
                     title={`Save ${item.format.toUpperCase()} copy to device`}
                     aria-label={`Save ${item.filename}`}
                   >
@@ -1166,7 +1139,7 @@ export function DownloadsView({
                   <button
                     type="button"
                     onClick={() => onDeleteOffline(item.id)}
-                    className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FA243C] hover:bg-black/5 dark:hover:bg-white/[0.08] cursor-pointer"
+                    className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FA243C] hover:bg-black/5 dark:hover:bg-white/[0.08] cursor-pointer"
                     title="Delete offline copy"
                     aria-label={`Delete ${item.filename}`}
                   >
@@ -1189,6 +1162,7 @@ interface CreditsSettingsViewProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onUpdateSettings: (next: AppSettings) => void;
+  onSelectUiStyle: (id: UiStyleId) => void;
 }
 
 const REGIONS = [
@@ -1217,14 +1191,14 @@ function AppleSwitch({
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 cursor-pointer ${
         checked ? 'bg-[#FA243C]' : 'bg-black/15 dark:bg-white/20'
       }`}
     >
-      <motion.span
-        animate={{ x: checked ? 22 : 2 }}
-        transition={SNAPPY_SPRING}
-        className="inline-block h-5 w-5 rounded-full bg-white shadow-sm"
+      <span
+        className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+          checked ? 'translate-x-5' : 'translate-x-0.5'
+        }`}
       />
     </button>
   );
@@ -1237,9 +1211,10 @@ export function CreditsSettingsView({
   onSignIn,
   onSignOut,
   onUpdateSettings,
+  onSelectUiStyle,
 }: CreditsSettingsViewProps) {
   return (
-    <div className="max-w-3xl space-y-8 pb-12">
+    <div className="max-w-3xl space-y-7 pb-12">
       <div className="border-b border-black/[0.06] dark:border-white/[0.07] pb-4">
         <p className="text-xs font-medium text-slate-500 dark:text-neutral-400 mb-1">
           Preferences &amp; About
@@ -1268,7 +1243,7 @@ export function CreditsSettingsView({
               )}
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {user.displayName || 'RonzaiMusic Listener'}
+                  {user.displayName || 'Auronix Listener'}
                 </p>
                 <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
                   <Cloud className="w-3.5 h-3.5" />
@@ -1279,7 +1254,7 @@ export function CreditsSettingsView({
             <button
               type="button"
               onClick={onSignOut}
-              className="glass-pill inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-slate-800 dark:text-white cursor-pointer shrink-0 self-start sm:self-auto"
+              className="glass-pill inline-flex items-center gap-2 px-4 h-10 rounded-full text-xs font-semibold text-slate-800 dark:text-white cursor-pointer shrink-0 self-start sm:self-auto"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -1292,14 +1267,14 @@ export function CreditsSettingsView({
                 Sign in to sync your library
               </h2>
               <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-                Back up playlists, liked songs, and Liquid Glass settings with Google Sign-In.
+                Back up playlists, liked songs, and UI preferences with Google Sign-In.
               </p>
             </div>
             <button
               type="button"
               disabled={signingIn}
               onClick={onSignIn}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 disabled:opacity-50 cursor-pointer shrink-0 self-start sm:self-auto shadow-md shadow-[#FA243C]/25"
+              className="inline-flex items-center gap-2 px-5 h-11 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 disabled:opacity-50 cursor-pointer shrink-0 self-start sm:self-auto shadow-md shadow-[#FA243C]/25"
             >
               {signingIn ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogIn className="w-3.5 h-3.5" />}
               <span>{signingIn ? 'Signing in...' : 'Sign in with Google'}</span>
@@ -1308,76 +1283,149 @@ export function CreditsSettingsView({
         )}
       </section>
 
+      {/* Cleanly Sorted Appearance & Multi-Effect UI Picker */}
+      <section className="glass-card rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#FA243C]/12 text-[#FA243C] flex items-center justify-center shrink-0">
+              <Palette className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Appearance &amp; UI Effects
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-neutral-400">
+                Choose your visual surface engine cleanly without clutter
+              </p>
+            </div>
+          </div>
+
+          <div className="glass-input p-1 rounded-xl inline-grid grid-cols-2 gap-1 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => settings.theme !== 'light' && onUpdateSettings({ ...settings, theme: 'light' })}
+              className={`h-8 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                settings.theme === 'light'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 dark:text-neutral-400'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5 text-amber-500" />
+              <span>Light</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => settings.theme !== 'dark' && onUpdateSettings({ ...settings, theme: 'dark' })}
+              className={`h-8 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                settings.theme === 'dark'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-neutral-400'
+              }`}
+            >
+              <Moon className="w-3.5 h-3.5 text-sky-400" />
+              <span>Dark</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {UI_STYLES.map((opt) => {
+            const active = settings.uiStyle === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onSelectUiStyle(opt.id)}
+                className={`flex items-center gap-3 p-3 rounded-2xl text-left transition-all active:scale-[0.985] cursor-pointer border ${
+                  active
+                    ? 'border-[#FA243C] bg-[#FA243C]/[0.06] ring-1 ring-[#FA243C]/40'
+                    : 'border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                }`}
+              >
+                <div
+                  className="w-12 h-11 rounded-xl shrink-0 relative overflow-hidden ring-1 ring-white/20 flex items-center justify-center"
+                  style={{ background: opt.previewBg }}
+                >
+                  <div
+                    className="w-6 h-3.5 rounded border border-white/30"
+                    style={{
+                      background:
+                        opt.id === 'neumorphism'
+                          ? 'rgba(255,255,255,0.12)'
+                          : opt.id === 'liquid-glass'
+                            ? 'rgba(255,255,255,0.22)'
+                            : 'rgba(255,255,255,0.08)',
+                    }}
+                  />
+                  <span
+                    className="absolute bottom-1 right-1 w-2 h-2 rounded-full"
+                    style={{ backgroundColor: opt.previewAccent }}
+                  />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {opt.name}
+                    </span>
+                    {!opt.usesBlur && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <Zap className="w-2.5 h-2.5" />
+                        Fast
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 line-clamp-1 mt-0.5">
+                    {opt.tagline}
+                  </p>
+                </div>
+
+                <div
+                  className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                    active
+                      ? 'bg-[#FA243C] text-white'
+                      : 'border border-black/15 dark:border-white/20'
+                  }`}
+                >
+                  {active && <Check className="w-3 h-3" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Exclusive Creator Credit Card */}
       <section className="glass-card rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FA243C] to-[#C81227] text-white font-bold text-lg flex items-center justify-center shrink-0 tracking-tight shadow-md shadow-[#FA243C]/20">
-            SR
+            AX
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Senpai Ronzai (Piyush Singh)
+              Piyush Singh <span className="text-sm font-semibold text-[#FA243C]">(Senpai Ronzai)</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-              Creator &amp; Owner · RonzaiMusic
+              Creator &amp; Owner · Auronix (Real Name: Piyush Singh · Pen Name: Senpai Ronzai)
             </p>
           </div>
         </div>
         <p className="text-sm text-slate-600 dark:text-neutral-300 leading-relaxed">
-          RonzaiMusic delivers full-length YouTube Music streaming powered by kotlinYtmusicScraper architecture, verified Lossless FLAC / M4A / MP3 / MP4 offline downloads via yt-dlp &amp; FFmpeg, real-time Listen Together rooms, Liquid Glass UI, SponsorBlock skipping, and synced lyrics.
+          Auronix delivers full-length YouTube Music streaming powered by kotlinYtmusicScraper architecture, verified Lossless FLAC / M4A / MP3 / MP4 offline downloads via yt-dlp &amp; FFmpeg, real-time Listen Together rooms, custom UI surface themes (Liquid Glass, Neumorphism, Obsidian Satin, Vivid Prism), SponsorBlock skipping, and synced lyrics.
         </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-neutral-400 pt-1">
+          <a href="mailto:piyushsingh240995@gmail.com" className="hover:text-[#FA243C] underline-offset-2 hover:underline">
+            piyushsingh240995@gmail.com
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href="mailto:senpaironzai@gmail.com" className="hover:text-[#FA243C] underline-offset-2 hover:underline">
+            senpaironzai@gmail.com
+          </a>
+        </div>
       </section>
 
-      {/* macOS Inset Settings Table */}
+      {/* Playback Preferences Table */}
       <section className="glass-card rounded-2xl divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-        <div className="p-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <Droplets className="w-5 h-5 text-sky-500" />
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">Liquid Glass UI</p>
-              <p className="text-xs text-slate-500 dark:text-neutral-400">
-                Turn reflective frosted Liquid Glass surfaces ON or OFF across docks, cards, and toolbars
-              </p>
-            </div>
-          </div>
-          <AppleSwitch
-            checked={settings.liquidGlass}
-            onChange={() =>
-              onUpdateSettings({
-                ...settings,
-                liquidGlass: !settings.liquidGlass,
-              })
-            }
-            label="Toggle Liquid Glass UI"
-          />
-        </div>
-
-        <div className="p-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            {settings.theme === 'dark' ? (
-              <Moon className="w-5 h-5 text-slate-400" />
-            ) : (
-              <Sun className="w-5 h-5 text-amber-500" />
-            )}
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">Dark Appearance</p>
-              <p className="text-xs text-slate-500 dark:text-neutral-400">
-                Toggle between spatial dark and crisp light interface
-              </p>
-            </div>
-          </div>
-          <AppleSwitch
-            checked={settings.theme === 'dark'}
-            onChange={() =>
-              onUpdateSettings({
-                ...settings,
-                theme: settings.theme === 'dark' ? 'light' : 'dark',
-              })
-            }
-            label="Toggle dark appearance"
-          />
-        </div>
-
         <div className="p-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <Globe className="w-5 h-5 text-slate-400" />
@@ -1391,7 +1439,7 @@ export function CreditsSettingsView({
           <select
             value={settings.region}
             onChange={(e) => onUpdateSettings({ ...settings, region: e.target.value })}
-            className="glass-input px-3.5 py-2 rounded-lg text-xs font-medium text-slate-900 dark:text-white cursor-pointer"
+            className="glass-input px-3.5 h-10 rounded-lg text-xs font-medium text-slate-900 dark:text-white cursor-pointer"
           >
             {REGIONS.map((r) => (
               <option key={r.code} value={r.code}>

@@ -50,7 +50,7 @@ async function startServer() {
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, app: 'RonzaiMusic', author: 'Senpai Ronzai (Piyush Singh)' });
+    res.json({ ok: true, app: 'Auronix', author: 'Piyush Singh (Senpai Ronzai)' });
   });
 
   app.get('/api/image', async (req, res) => {
@@ -365,13 +365,13 @@ async function startServer() {
 
       const safeTitleBase = resolved
         ? resolved.safeBaseName
-        : `${title} - ${artist || 'RonzaiMusic'}`
+        : `${title} - ${artist || 'Auronix'}`
             .replace(/[^\w\s-]/g, '')
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 80) || 'track';
       const matchedTitle = resolved ? resolved.matchedTitle : title;
-      const matchedArtist = resolved ? resolved.matchedArtist : artist || 'RonzaiMusic';
+      const matchedArtist = resolved ? resolved.matchedArtist : artist || 'Auronix';
       const finalFilename = `${safeTitleBase}.${format}`;
 
       if (check === '1') {
@@ -789,42 +789,81 @@ async function startServer() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
-
-  const server = http.createServer(app);
-
+  // ============================================================================
+  // Listen Together Triple-Transport Real-Time Engine (WebSocket + SSE + HTTP Poll)
+  // ============================================================================
   interface ServerParticipant {
     id: string;
     name: string;
     isHost: boolean;
     joinedAt: number;
-    ws: WebSocket;
+    lastSeenAt: number;
+    disconnectedAt?: number;
+    ws?: WebSocket;
+    sseRes?: express.Response;
+  }
+
+  interface ServerChatMessage {
+    id: string;
+    senderId: string;
+    senderName: string;
+    text: string;
+    createdAt: number;
+    kind: 'chat' | 'system';
   }
 
   interface ServerRoom {
     code: string;
     hostId: string;
     participants: Map<string, ServerParticipant>;
+    messages: ServerChatMessage[];
     track: Record<string, unknown> | null;
     isPlaying: boolean;
     positionSec: number;
     updatedAt: number;
   }
 
+  interface ClientSession {
+    id: string;
+    roomCode: string | null;
+    lastSeenAt: number;
+    ws?: WebSocket;
+    sseRes?: express.Response;
+  }
+
   const rooms = new Map<string, ServerRoom>();
+  const clientSessions = new Map<string, ClientSession>();
   const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const DISCONNECT_GRACE_MS = 90_000;
+
+  function sanitizeClientId(raw: unknown): string {
+    if (typeof raw === 'string') {
+      const clean = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+      if (clean.length >= 8) return clean;
+    }
+    return crypto.randomUUID();
+  }
+
+  function getOrCreateSession(rawClientId?: unknown): ClientSession {
+    const id = sanitizeClientId(rawClientId);
+    let session = clientSessions.get(id);
+    if (!session) {
+      session = { id, roomCode: null, lastSeenAt: Date.now() };
+      clientSessions.set(id, session);
+    } else {
+      session.lastSeenAt = Date.now();
+    }
+    // Reconcile roomCode from existing rooms if session was recreated
+    if (!session.roomCode) {
+      for (const room of rooms.values()) {
+        if (room.participants.has(id)) {
+          session.roomCode = room.code;
+          break;
+        }
+      }
+    }
+    return session;
+  }
 
   function generateRoomCode(): string {
     for (let attempt = 0; attempt < 20; attempt++) {
@@ -854,47 +893,80 @@ async function startServer() {
     };
   }
 
-  function broadcastToRoom(room: ServerRoom, payload: Record<string, unknown>, excludeId?: string) {
+  function sendToSession(
+    session: { ws?: WebSocket; sseRes?: express.Response },
+    payload: Record<string, unknown>
+  ) {
     const encoded = JSON.stringify(payload);
-    for (const p of room.participants.values()) {
-      if (excludeId && p.id === excludeId) continue;
-      if (p.ws.readyState === WebSocket.OPEN) {
-        p.ws.send(encoded);
+    if (session.ws && session.ws.readyState === WebSocket.OPEN) {
+      try {
+        session.ws.send(encoded);
+      } catch {
+        // Ignore closed socket send errors
+      }
+    }
+    if (session.sseRes && !session.sseRes.writableEnded) {
+      try {
+        session.sseRes.write(`data: ${encoded}\n\n`);
+      } catch {
+        // Ignore closed response stream errors
       }
     }
   }
 
-  function safeSend(ws: WebSocket, payload: Record<string, unknown>) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(payload));
+  function broadcastToRoom(room: ServerRoom, payload: Record<string, unknown>, excludeId?: string) {
+    for (const p of room.participants.values()) {
+      if (excludeId && p.id === excludeId) continue;
+      sendToSession(p, payload);
     }
   }
 
-  const wss = new WebSocketServer({ server, path: '/ws/listen-together' });
+  function pushRoomMessage(room: ServerRoom, message: ServerChatMessage) {
+    room.messages.push(message);
+    if (room.messages.length > 50) {
+      room.messages.splice(0, room.messages.length - 50);
+    }
+    broadcastToRoom(room, { type: 'room:chat', message });
+  }
 
-  wss.on('connection', (ws) => {
-    const clientId = crypto.randomUUID();
-    let currentRoomCode: string | null = null;
-    let isAlive = true;
-
-    ws.on('pong', () => {
-      isAlive = true;
+  function attachTransportToRoomParticipant(session: ClientSession) {
+    if (!session.roomCode) return;
+    const room = rooms.get(session.roomCode);
+    if (!room) {
+      session.roomCode = null;
+      return;
+    }
+    const participant = room.participants.get(session.id);
+    if (!participant) {
+      session.roomCode = null;
+      return;
+    }
+    participant.ws = session.ws;
+    participant.sseRes = session.sseRes;
+    participant.disconnectedAt = undefined;
+    participant.lastSeenAt = Date.now();
+    sendToSession(session, {
+      type: 'room:state',
+      room: serializeRoom(room),
+      messages: room.messages,
+      participantId: session.id,
     });
+  }
 
-    safeSend(ws, { type: 'welcome', participantId: clientId, serverName: 'RonzaiMusic Sync' });
+  function leaveRoomForClient(clientId: string) {
+    const session = clientSessions.get(clientId);
+    const roomCode = session?.roomCode;
+    if (session) session.roomCode = null;
 
-    const leaveCurrentRoom = () => {
-      if (!currentRoomCode) return;
-      const room = rooms.get(currentRoomCode);
-      currentRoomCode = null;
-      if (!room) return;
-
+    const targetRooms = roomCode && rooms.has(roomCode) ? [rooms.get(roomCode)!] : Array.from(rooms.values());
+    for (const room of targetRooms) {
       const departing = room.participants.get(clientId);
+      if (!departing) continue;
       room.participants.delete(clientId);
 
       if (room.participants.size === 0) {
         rooms.delete(room.code);
-        return;
+        continue;
       }
 
       if (room.hostId === clientId) {
@@ -902,196 +974,486 @@ async function startServer() {
         if (nextHost) {
           room.hostId = nextHost.id;
           nextHost.isHost = true;
-          broadcastToRoom(room, {
-            type: 'room:chat',
-            message: {
-              id: crypto.randomUUID(),
-              senderId: 'system',
-              senderName: 'System',
-              text: `${nextHost.name} is now the room host`,
-              createdAt: Date.now(),
-              kind: 'system',
-            },
-          });
-        }
-      } else if (departing) {
-        broadcastToRoom(room, {
-          type: 'room:chat',
-          message: {
+          pushRoomMessage(room, {
             id: crypto.randomUUID(),
             senderId: 'system',
             senderName: 'System',
-            text: `${departing.name} left the room`,
+            text: `${nextHost.name} is now the room host`,
             createdAt: Date.now(),
             kind: 'system',
-          },
+          });
+        }
+      } else {
+        pushRoomMessage(room, {
+          id: crypto.randomUUID(),
+          senderId: 'system',
+          senderName: 'System',
+          text: `${departing.name} left the room`,
+          createdAt: Date.now(),
+          kind: 'system',
         });
       }
 
       broadcastToRoom(room, { type: 'room:state', room: serializeRoom(room) });
+    }
+  }
+
+  function createRoomForClient(
+    session: ClientSession,
+    displayNameRaw: unknown,
+    initialTrackRaw: unknown,
+    isPlayingRaw: unknown,
+    positionSecRaw: unknown
+  ) {
+    leaveRoomForClient(session.id);
+    const displayName =
+      typeof displayNameRaw === 'string' && displayNameRaw.trim()
+        ? displayNameRaw.trim().slice(0, 32)
+        : 'Listener';
+    const code = generateRoomCode();
+    const initialTrack =
+      initialTrackRaw && typeof initialTrackRaw === 'object'
+        ? (initialTrackRaw as Record<string, unknown>)
+        : null;
+    const now = Date.now();
+    const room: ServerRoom = {
+      code,
+      hostId: session.id,
+      participants: new Map(),
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          senderId: 'system',
+          senderName: 'System',
+          text: `${displayName} created the room`,
+          createdAt: now,
+          kind: 'system',
+        },
+      ],
+      track: initialTrack,
+      isPlaying: Boolean(isPlayingRaw),
+      positionSec: Number.isFinite(Number(positionSecRaw)) ? Math.max(0, Number(positionSecRaw)) : 0,
+      updatedAt: now,
     };
+    room.participants.set(session.id, {
+      id: session.id,
+      name: displayName,
+      isHost: true,
+      joinedAt: now,
+      lastSeenAt: now,
+      ws: session.ws,
+      sseRes: session.sseRes,
+    });
+    rooms.set(code, room);
+    session.roomCode = code;
+    const payload = {
+      type: 'room:state',
+      room: serializeRoom(room),
+      messages: room.messages,
+      participantId: session.id,
+    };
+    sendToSession(session, payload);
+    return payload;
+  }
+
+  function joinRoomForClient(
+    session: ClientSession,
+    codeRaw: unknown,
+    displayNameRaw: unknown
+  ): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string; status: number } {
+    const cleanCode =
+      typeof codeRaw === 'string'
+        ? codeRaw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+        : '';
+    if (cleanCode.length !== 8) {
+      return { ok: false, error: 'Enter a valid 8-character room code', status: 400 };
+    }
+    const targetRoom = rooms.get(cleanCode);
+    if (!targetRoom) {
+      return {
+        ok: false,
+        error: `Room "${cleanCode.slice(0, 4)} ${cleanCode.slice(4)}" was not found`,
+        status: 404,
+      };
+    }
+
+    const displayName =
+      typeof displayNameRaw === 'string' && displayNameRaw.trim()
+        ? displayNameRaw.trim().slice(0, 32)
+        : 'Friend';
+    const existing = targetRoom.participants.get(session.id);
+
+    if (existing) {
+      existing.name = displayName;
+      existing.ws = session.ws;
+      existing.sseRes = session.sseRes;
+      existing.disconnectedAt = undefined;
+      existing.lastSeenAt = Date.now();
+      session.roomCode = cleanCode;
+      const payload = {
+        type: 'room:state',
+        room: serializeRoom(targetRoom),
+        messages: targetRoom.messages,
+        participantId: session.id,
+      };
+      sendToSession(session, payload);
+      return { ok: true, payload };
+    }
+
+    leaveRoomForClient(session.id);
+    const now = Date.now();
+    targetRoom.participants.set(session.id, {
+      id: session.id,
+      name: displayName,
+      isHost: false,
+      joinedAt: now,
+      lastSeenAt: now,
+      ws: session.ws,
+      sseRes: session.sseRes,
+    });
+    session.roomCode = cleanCode;
+
+    const payload = {
+      type: 'room:state',
+      room: serializeRoom(targetRoom),
+      messages: targetRoom.messages,
+      participantId: session.id,
+    };
+    sendToSession(session, payload);
+    broadcastToRoom(
+      targetRoom,
+      { type: 'room:state', room: serializeRoom(targetRoom) },
+      session.id
+    );
+    pushRoomMessage(targetRoom, {
+      id: crypto.randomUUID(),
+      senderId: 'system',
+      senderName: 'System',
+      text: `${displayName} joined the room`,
+      createdAt: now,
+      kind: 'system',
+    });
+    return { ok: true, payload };
+  }
+
+  function syncRoomForClient(session: ClientSession, msg: Record<string, unknown>) {
+    if (!session.roomCode) return false;
+    const room = rooms.get(session.roomCode);
+    if (!room || room.hostId !== session.id) return false;
+
+    const hostParticipant = room.participants.get(session.id);
+    if (hostParticipant) {
+      hostParticipant.lastSeenAt = Date.now();
+      hostParticipant.disconnectedAt = undefined;
+    }
+
+    if ('track' in msg) {
+      room.track =
+        msg.track && typeof msg.track === 'object' ? (msg.track as Record<string, unknown>) : null;
+    }
+    if (typeof msg.isPlaying === 'boolean') {
+      room.isPlaying = msg.isPlaying;
+    }
+    if (typeof msg.positionSec === 'number' && Number.isFinite(msg.positionSec)) {
+      room.positionSec = Math.max(0, msg.positionSec);
+    }
+    room.updatedAt = Date.now();
+
+    broadcastToRoom(
+      room,
+      {
+        type: 'sync:state',
+        roomCode: room.code,
+        track: room.track,
+        isPlaying: room.isPlaying,
+        positionSec: room.positionSec,
+        updatedAt: room.updatedAt,
+      },
+      session.id
+    );
+    return true;
+  }
+
+  function chatRoomForClient(session: ClientSession, textRaw: unknown) {
+    if (!session.roomCode) return false;
+    const room = rooms.get(session.roomCode);
+    if (!room) return false;
+    const sender = room.participants.get(session.id);
+    const text = typeof textRaw === 'string' ? textRaw.trim().slice(0, 180) : '';
+    if (!sender || !text) return false;
+    sender.lastSeenAt = Date.now();
+    sender.disconnectedAt = undefined;
+    pushRoomMessage(room, {
+      id: crypto.randomUUID(),
+      senderId: session.id,
+      senderName: sender.name,
+      text,
+      createdAt: Date.now(),
+      kind: 'chat',
+    });
+    return true;
+  }
+
+  function markSessionTransportClosed(session: ClientSession, kind: 'ws' | 'sse') {
+    if (kind === 'ws') session.ws = undefined;
+    if (kind === 'sse') session.sseRes = undefined;
+    if (session.ws || session.sseRes) return;
+
+    if (session.roomCode) {
+      const room = rooms.get(session.roomCode);
+      const p = room?.participants.get(session.id);
+      if (p) {
+        p.ws = session.ws;
+        p.sseRes = session.sseRes;
+        p.disconnectedAt = Date.now();
+      }
+    }
+  }
+
+  // Sweep stale disconnected participants only after DISCONNECT_GRACE_MS (90s)
+  const roomSweepInterval = setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      for (const p of room.participants.values()) {
+        const hasLiveTransport =
+          (p.ws && p.ws.readyState === WebSocket.OPEN) || (p.sseRes && !p.sseRes.writableEnded);
+        if (!hasLiveTransport && now - p.lastSeenAt > DISCONNECT_GRACE_MS) {
+          leaveRoomForClient(p.id);
+        }
+      }
+    }
+    for (const [id, session] of clientSessions.entries()) {
+      const hasLiveTransport =
+        (session.ws && session.ws.readyState === WebSocket.OPEN) ||
+        (session.sseRes && !session.sseRes.writableEnded);
+      if (!hasLiveTransport && !session.roomCode && now - session.lastSeenAt > DISCONNECT_GRACE_MS) {
+        clientSessions.delete(id);
+      }
+    }
+  }, 20000);
+
+  // HTTP + SSE + Polling Listen Together routes (reliable behind Cloud Run & mobile networks)
+  app.get('/api/listen-together/events', (req, res) => {
+    const requestedId = typeof req.query.clientId === 'string' ? req.query.clientId : undefined;
+    const session = getOrCreateSession(requestedId);
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    // 2KB padding comment forces reverse proxies to flush SSE stream immediately
+    res.write(`: ${' '.repeat(2048)}\n\n`);
+
+    session.sseRes = res;
+    session.lastSeenAt = Date.now();
+    sendToSession(session, {
+      type: 'welcome',
+      participantId: session.id,
+      serverName: 'Auronix Sync (Live SSE)',
+    });
+    attachTransportToRoomParticipant(session);
+
+    const keepalive = setInterval(() => {
+      if (!res.writableEnded) {
+        session.lastSeenAt = Date.now();
+        res.write(': keepalive\n\n');
+      }
+    }, 15000);
+
+    req.on('close', () => {
+      clearInterval(keepalive);
+      if (session.sseRes === res) {
+        markSessionTransportClosed(session, 'sse');
+      }
+    });
+  });
+
+  app.get('/api/listen-together/room/:code', (req, res) => {
+    const cleanCode = String(req.params.code || '')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase();
+    const room = rooms.get(cleanCode);
+    if (!room) {
+      res.status(404).json({ error: 'Room ended or not found' });
+      return;
+    }
+    const clientId = typeof req.query.clientId === 'string' ? req.query.clientId : undefined;
+    if (clientId) {
+      const session = getOrCreateSession(clientId);
+      const p = room.participants.get(session.id);
+      if (p) {
+        p.lastSeenAt = Date.now();
+        p.disconnectedAt = undefined;
+        session.roomCode = room.code;
+      }
+    }
+    res.json({
+      ok: true,
+      room: serializeRoom(room),
+      messages: room.messages,
+      participantId: clientId || null,
+    });
+  });
+
+  app.post('/api/listen-together/create', (req, res) => {
+    const { clientId, displayName, track, isPlaying, positionSec } = req.body || {};
+    const session = getOrCreateSession(clientId);
+    const result = createRoomForClient(session, displayName, track, isPlaying, positionSec);
+    res.json({ ok: true, ...result });
+  });
+
+  app.post('/api/listen-together/join', (req, res) => {
+    const { clientId, code, displayName } = req.body || {};
+    const session = getOrCreateSession(clientId);
+    const result = joinRoomForClient(session, code, displayName);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true, ...result.payload });
+  });
+
+  app.post('/api/listen-together/leave', (req, res) => {
+    const { clientId } = req.body || {};
+    if (typeof clientId === 'string') {
+      const cleanId = sanitizeClientId(clientId);
+      leaveRoomForClient(cleanId);
+      const session = clientSessions.get(cleanId);
+      if (session) sendToSession(session, { type: 'room:left' });
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/listen-together/sync', (req, res) => {
+    const { clientId, roomCode, ...rest } = req.body || {};
+    const session = getOrCreateSession(clientId);
+    if (!session.roomCode && typeof roomCode === 'string') {
+      const room = rooms.get(roomCode.toUpperCase());
+      if (room?.participants.has(session.id)) {
+        session.roomCode = room.code;
+      }
+    }
+    const ok = syncRoomForClient(session, rest);
+    res.json({ ok });
+  });
+
+  app.post('/api/listen-together/chat', (req, res) => {
+    const { clientId, roomCode, text } = req.body || {};
+    const session = getOrCreateSession(clientId);
+    if (!session.roomCode && typeof roomCode === 'string') {
+      const room = rooms.get(roomCode.toUpperCase());
+      if (room?.participants.has(session.id)) {
+        session.roomCode = room.code;
+      }
+    }
+    const ok = chatRoomForClient(session, text);
+    res.json({ ok });
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const server = http.createServer(app);
+
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws/listen-together',
+    perMessageDeflate: false,
+  });
+
+  wss.on('connection', (ws, req) => {
+    let requestedId: string | undefined;
+    try {
+      const parsedUrl = new URL(req.url || '/', 'http://localhost');
+      requestedId = parsedUrl.searchParams.get('clientId') || undefined;
+    } catch {
+      // Ignore URL parse error
+    }
+    const session = getOrCreateSession(requestedId);
+    session.ws = ws;
+    session.lastSeenAt = Date.now();
+    let isAlive = true;
+
+    ws.on('pong', () => {
+      isAlive = true;
+      session.lastSeenAt = Date.now();
+    });
+
+    sendToSession(session, { type: 'welcome', participantId: session.id, serverName: 'Auronix Sync' });
+    attachTransportToRoomParticipant(session);
 
     ws.on('message', (raw) => {
+      session.lastSeenAt = Date.now();
       let msg: any;
       try {
         msg = JSON.parse(raw.toString());
       } catch {
-        safeSend(ws, { type: 'room:error', error: 'Invalid message payload' });
+        sendToSession(session, { type: 'room:error', error: 'Invalid message payload' });
         return;
       }
 
       if (!msg || typeof msg.type !== 'string') return;
 
       if (msg.type === 'room:create') {
-        leaveCurrentRoom();
-        const displayName =
-          typeof msg.displayName === 'string' && msg.displayName.trim()
-            ? msg.displayName.trim().slice(0, 32)
-            : 'Listener';
-        const code = generateRoomCode();
-        const initialTrack = msg.track && typeof msg.track === 'object' ? msg.track : null;
-        const room: ServerRoom = {
-          code,
-          hostId: clientId,
-          participants: new Map(),
-          track: initialTrack,
-          isPlaying: Boolean(msg.isPlaying),
-          positionSec: Number.isFinite(Number(msg.positionSec)) ? Math.max(0, Number(msg.positionSec)) : 0,
-          updatedAt: Date.now(),
-        };
-        room.participants.set(clientId, {
-          id: clientId,
-          name: displayName,
-          isHost: true,
-          joinedAt: Date.now(),
-          ws,
-        });
-        rooms.set(code, room);
-        currentRoomCode = code;
-        safeSend(ws, { type: 'room:state', room: serializeRoom(room), participantId: clientId });
+        createRoomForClient(session, msg.displayName, msg.track, msg.isPlaying, msg.positionSec);
         return;
       }
 
       if (msg.type === 'room:join') {
-        const cleanCode =
-          typeof msg.code === 'string'
-            ? msg.code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
-            : '';
-        if (cleanCode.length !== 8) {
-          safeSend(ws, { type: 'room:error', error: 'Enter a valid 8-character room code' });
-          return;
+        const res = joinRoomForClient(session, msg.code, msg.displayName);
+        if (!res.ok) {
+          sendToSession(session, { type: 'room:error', error: res.error });
         }
-        const targetRoom = rooms.get(cleanCode);
-        if (!targetRoom) {
-          safeSend(ws, { type: 'room:error', error: `Room "${cleanCode.slice(0, 4)} ${cleanCode.slice(4)}" was not found` });
-          return;
-        }
-        leaveCurrentRoom();
-        const displayName =
-          typeof msg.displayName === 'string' && msg.displayName.trim()
-            ? msg.displayName.trim().slice(0, 32)
-            : 'Friend';
-        targetRoom.participants.set(clientId, {
-          id: clientId,
-          name: displayName,
-          isHost: false,
-          joinedAt: Date.now(),
-          ws,
-        });
-        currentRoomCode = cleanCode;
-
-        safeSend(ws, {
-          type: 'room:state',
-          room: serializeRoom(targetRoom),
-          participantId: clientId,
-        });
-        broadcastToRoom(
-          targetRoom,
-          { type: 'room:state', room: serializeRoom(targetRoom) },
-          clientId
-        );
-        broadcastToRoom(targetRoom, {
-          type: 'room:chat',
-          message: {
-            id: crypto.randomUUID(),
-            senderId: 'system',
-            senderName: 'System',
-            text: `${displayName} joined the room`,
-            createdAt: Date.now(),
-            kind: 'system',
-          },
-        });
         return;
       }
 
       if (msg.type === 'room:leave') {
-        leaveCurrentRoom();
-        safeSend(ws, { type: 'room:left' });
+        leaveRoomForClient(session.id);
+        sendToSession(session, { type: 'room:left' });
         return;
       }
 
       if (msg.type === 'sync:state') {
-        if (!currentRoomCode) return;
-        const room = rooms.get(currentRoomCode);
-        if (!room || room.hostId !== clientId) return;
-
-        if ('track' in msg) {
-          room.track = msg.track && typeof msg.track === 'object' ? msg.track : null;
-        }
-        if (typeof msg.isPlaying === 'boolean') {
-          room.isPlaying = msg.isPlaying;
-        }
-        if (typeof msg.positionSec === 'number' && Number.isFinite(msg.positionSec)) {
-          room.positionSec = Math.max(0, msg.positionSec);
-        }
-        room.updatedAt = Date.now();
-
-        broadcastToRoom(
-          room,
-          {
-            type: 'sync:state',
-            roomCode: room.code,
-            track: room.track,
-            isPlaying: room.isPlaying,
-            positionSec: room.positionSec,
-            updatedAt: room.updatedAt,
-          },
-          clientId
-        );
+        syncRoomForClient(session, msg);
         return;
       }
 
       if (msg.type === 'room:chat') {
-        if (!currentRoomCode) return;
-        const room = rooms.get(currentRoomCode);
-        if (!room) return;
-        const sender = room.participants.get(clientId);
-        const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 180) : '';
-        if (!sender || !text) return;
-        broadcastToRoom(room, {
-          type: 'room:chat',
-          message: {
-            id: crypto.randomUUID(),
-            senderId: clientId,
-            senderName: sender.name,
-            text,
-            createdAt: Date.now(),
-            kind: 'chat',
-          },
-        });
+        chatRoomForClient(session, msg.text);
         return;
       }
 
       if (msg.type === 'room:ping') {
-        safeSend(ws, { type: 'room:pong', ts: Date.now() });
+        isAlive = true;
+        if (session.roomCode) {
+          const room = rooms.get(session.roomCode);
+          const p = room?.participants.get(session.id);
+          if (p) {
+            p.lastSeenAt = Date.now();
+            p.disconnectedAt = undefined;
+          }
+        }
+        sendToSession(session, { type: 'room:pong', ts: Date.now() });
       }
     });
 
     ws.on('close', () => {
-      leaveCurrentRoom();
+      if (session.ws === ws) {
+        markSessionTransportClosed(session, 'ws');
+      }
     });
 
-    // Heartbeat reference stored on ws instance
     (ws as any).__isAlive = () => isAlive;
     (ws as any).__resetAlive = () => {
       isAlive = false;
@@ -1109,14 +1471,15 @@ async function startServer() {
       if (typeof resetAlive === 'function') resetAlive();
       client.ping();
     }
-  }, 25000);
+  }, 20000);
 
   wss.on('close', () => {
     clearInterval(wsHeartbeat);
+    clearInterval(roomSweepInterval);
   });
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`RonzaiMusic server listening on http://localhost:${PORT}`);
+    console.log(`Auronix server listening on http://localhost:${PORT}`);
   });
 }
 

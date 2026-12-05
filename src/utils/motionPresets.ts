@@ -4,21 +4,28 @@ export const APPLE_EASE = [0.22, 1, 0.36, 1] as const;
 
 export const APPLE_SPRING: Transition = {
   type: 'spring',
-  stiffness: 420,
+  stiffness: 400,
   damping: 34,
-  mass: 0.85,
+  mass: 0.78,
 };
 
 export const SNAPPY_SPRING: Transition = {
   type: 'spring',
-  stiffness: 540,
-  damping: 32,
-  mass: 0.7,
+  stiffness: 560,
+  damping: 34,
+  mass: 0.68,
 };
 
 export const GENTLE_SPRING: Transition = {
   type: 'spring',
-  stiffness: 290,
-  damping: 28,
-  mass: 0.95,
+  stiffness: 300,
+  damping: 30,
+  mass: 0.9,
+};
+
+export const DOCK_SPRING: Transition = {
+  type: 'spring',
+  stiffness: 520,
+  damping: 36,
+  mass: 0.62,
 };

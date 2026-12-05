@@ -1,5 +1,5 @@
 import { Music } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 
 interface CoverArtProps {
   src?: string;
@@ -8,7 +8,7 @@ interface CoverArtProps {
   roundedClass?: string;
 }
 
-export function CoverArt({
+export const CoverArt = memo(function CoverArt({
   src,
   alt,
   className = 'w-full h-full',
@@ -36,9 +36,10 @@ export function CoverArt({
       src={src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={`${className} ${roundedClass} object-cover bg-slate-200 dark:bg-[#242428] shrink-0`}
     />
   );
-}
+});

@@ -3,7 +3,6 @@ import {
   ChevronLeft,
   Disc3,
   Download,
-  Droplets,
   FolderHeart,
   Heart,
   Home,
@@ -13,6 +12,7 @@ import {
   MessageSquareQuote,
   Moon,
   Music,
+  Palette,
   Pause,
   Play,
   Radio,
@@ -27,16 +27,18 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion/react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RepeatMode, TrackItem } from '../types/music';
-import { APPLE_EASE, APPLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
+import { UI_STYLES, type UiStyleId } from '../utils/libraryStorage';
+import { APPLE_SPRING, DOCK_SPRING } from '../utils/motionPresets';
+import { usePlaybackTime } from '../utils/playbackClock';
 import { CoverArt } from './CoverArt';
 
 export interface ApplePlayerChromeProps {
   track: TrackItem | null;
   isPlaying: boolean;
   isBuffering: boolean;
-  currentTime: number;
   duration: number;
   volume: number;
   isMuted: boolean;
@@ -47,7 +49,7 @@ export interface ApplePlayerChromeProps {
   showQueue: boolean;
   showVideo: boolean;
   theme: 'dark' | 'light';
-  liquidGlass: boolean;
+  uiStyle: UiStyleId;
   inListenRoom: boolean;
   listenRoomParticipants: number;
   user: User | null;
@@ -69,7 +71,7 @@ export interface ApplePlayerChromeProps {
   onToggleQueue: () => void;
   onToggleVideo: () => void;
   onToggleTheme: () => void;
-  onToggleLiquidGlass: () => void;
+  onOpenStylePicker: () => void;
   onOpenListenTogether: () => void;
   onArtistClick: (artistId?: string, artistName?: string) => void;
   onOpenAccount: () => void;
@@ -82,12 +84,68 @@ function formatTime(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-/** Authentic macOS Apple Music Unified Transport + Liquid Glass LCD Window Toolbar (Desktop md+) */
-export function DesktopAppleToolbar({
+const LcdTrackTime = memo(function LcdTrackTime({ duration }: { duration: number }) {
+  const currentTime = usePlaybackTime();
+  return (
+    <span className="font-mono-tabular text-[10.5px] text-slate-500 dark:text-neutral-400 shrink-0">
+      {formatTime(currentTime)} / {formatTime(duration)}
+    </span>
+  );
+});
+
+const LcdProgressScrubber = memo(function LcdProgressScrubber({
+  duration,
+  onSeek,
+}: {
+  duration: number;
+  onSeek: (sec: number) => void;
+}) {
+  const currentTime = usePlaybackTime();
+  const pct = Math.min(100, Math.max(0, (currentTime / Math.max(1, duration)) * 100));
+
+  return (
+    <div
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        onSeek(ratio * duration);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons !== 1 && e.pointerType === 'mouse') return;
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        onSeek(ratio * duration);
+      }}
+      className="absolute bottom-0 left-[46px] right-0 h-[4px] hover:h-[6px] transition-[height] bg-black/10 dark:bg-white/15 cursor-pointer touch-none"
+      role="slider"
+      aria-label="Seek track"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(currentTime)}
+      tabIndex={0}
+    >
+      <div className="h-full bg-[#FA243C]" style={{ width: `${pct}%` }} />
+    </div>
+  );
+});
+
+const MiniPlayerProgressBar = memo(function MiniPlayerProgressBar({ duration }: { duration: number }) {
+  const currentTime = usePlaybackTime();
+  const pct = Math.min(100, Math.max(0, (currentTime / Math.max(1, duration)) * 100));
+  return (
+    <div className="h-[2.5px] w-full bg-black/10 dark:bg-white/10">
+      <div className="h-full bg-[#FA243C]" style={{ width: `${pct}%` }} />
+    </div>
+  );
+});
+
+/** Authentic macOS Apple Music Unified Transport + Styled LCD Window Toolbar (Desktop md+) */
+export const DesktopAppleToolbar = memo(function DesktopAppleToolbar({
   track,
   isPlaying,
   isBuffering,
-  currentTime,
   duration,
   volume,
   isMuted,
@@ -98,7 +156,7 @@ export function DesktopAppleToolbar({
   showQueue,
   showVideo,
   theme,
-  liquidGlass,
+  uiStyle,
   inListenRoom,
   listenRoomParticipants,
   user,
@@ -120,35 +178,36 @@ export function DesktopAppleToolbar({
   onToggleQueue,
   onToggleVideo,
   onToggleTheme,
-  onToggleLiquidGlass,
+  onOpenStylePicker,
   onOpenListenTogether,
   onArtistClick,
   onOpenAccount,
 }: ApplePlayerChromeProps) {
   const effectiveDuration = track ? (duration > 0 ? duration : track.durationSec || 240) : 240;
-  const pct = track ? Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100)) : 0;
+  const activeStyle = useMemo(
+    () => UI_STYLES.find((s) => s.id === uiStyle) || UI_STYLES[0],
+    [uiStyle]
+  );
 
   return (
     <header className="glass-toolbar hidden md:flex sticky top-0 z-30 h-[62px] px-5 lg:px-8 items-center justify-between gap-4">
       {/* Left Zone: Navigation Back + Precision Transport Controls */}
       <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
         {canGoBack && (
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.88 }}
             onClick={onGoBack}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.09] mr-1 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-300 hover:bg-black/[0.06] dark:hover:bg-white/[0.09] mr-1 transition-[colors,transform] active:scale-90 cursor-pointer"
             aria-label="Go back"
           >
             <ChevronLeft className="w-4 h-4" />
-          </motion.button>
+          </button>
         )}
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.88 }}
           onClick={onToggleShuffle}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-[colors,transform] active:scale-90 cursor-pointer ${
             shuffle
               ? 'text-[#FA243C] bg-[#FA243C]/12'
               : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -157,27 +216,23 @@ export function DesktopAppleToolbar({
           aria-label="Toggle shuffle"
         >
           <Shuffle className="w-3.5 h-3.5" />
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.86 }}
           onClick={onPrev}
           disabled={!track}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-700 dark:text-neutral-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-colors cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-700 dark:text-neutral-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-[colors,transform] active:scale-90 cursor-pointer"
           aria-label="Previous track"
         >
           <SkipBack className="w-4 h-4 fill-current" />
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileHover={{ scale: track ? 1.07 : 1 }}
-          whileTap={{ scale: track ? 0.9 : 1 }}
-          transition={SNAPPY_SPRING}
           onClick={onTogglePlay}
           disabled={!track}
-          className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-sm disabled:opacity-35 cursor-pointer"
+          className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-900 dark:bg-white text-white dark:text-slate-950 shadow-sm disabled:opacity-35 transition-transform hover:scale-105 active:scale-90 cursor-pointer"
           aria-label={isPlaying ? 'Pause' : 'Play'}
         >
           {isBuffering ? (
@@ -187,24 +242,22 @@ export function DesktopAppleToolbar({
           ) : (
             <Play className="w-4 h-4 fill-current ml-0.5" />
           )}
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.86 }}
           onClick={onNext}
           disabled={!track}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-700 dark:text-neutral-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-colors cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-700 dark:text-neutral-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-[colors,transform] active:scale-90 cursor-pointer"
           aria-label="Next track"
         >
           <SkipForward className="w-4 h-4 fill-current" />
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.88 }}
           onClick={onCycleRepeat}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-[colors,transform] active:scale-90 cursor-pointer ${
             repeat !== 'off'
               ? 'text-[#FA243C] bg-[#FA243C]/12'
               : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -213,110 +266,65 @@ export function DesktopAppleToolbar({
           aria-label={`Repeat: ${repeat}`}
         >
           {repeat === 'one' ? <Repeat1 className="w-3.5 h-3.5" /> : <Repeat className="w-3.5 h-3.5" />}
-        </motion.button>
+        </button>
       </div>
 
-      {/* Center Zone: Signature Apple Music Frosted LCD Window */}
+      {/* Center Zone: Signature Apple Music LCD Window (Zero-blur fast surface) */}
       <div className="glass-input flex-1 max-w-[500px] h-[46px] rounded-[11px] overflow-hidden relative flex items-center">
-        <AnimatePresence>
-          {track?.thumbnail && (
-            <motion.img
-              key={`lcd-bg-${track.videoId}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.2 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: APPLE_EASE }}
-              src={track.thumbnail}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover blur-2xl saturate-150"
-            />
-          )}
-        </AnimatePresence>
-
         {!track ? (
           <div className="relative z-10 w-full flex items-center justify-center gap-2 text-slate-400 dark:text-neutral-400">
             <Music className="w-4 h-4 text-[#FA243C]" />
             <span className="text-xs font-semibold tracking-tight text-slate-600 dark:text-neutral-300">
-              RonzaiMusic
+              Auronix
             </span>
           </div>
         ) : (
           <div className="relative z-10 w-full h-full flex items-center">
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.94 }}
               onClick={onToggleLyrics}
-              className="w-[46px] h-[46px] shrink-0 cursor-pointer overflow-hidden border-r border-black/[0.07] dark:border-white/[0.08]"
+              className="w-[46px] h-[46px] shrink-0 cursor-pointer overflow-hidden border-r border-black/[0.07] dark:border-white/[0.08] transition-transform active:scale-95"
               aria-label="Open Now Playing"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={track.videoId}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.18, ease: APPLE_EASE }}
-                  className="w-full h-full"
-                >
-                  <CoverArt
-                    src={track.thumbnail}
-                    alt={track.title}
-                    className="w-full h-full"
-                    roundedClass="rounded-none"
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </motion.button>
+              <CoverArt
+                src={track.thumbnail}
+                alt={track.title}
+                className="w-full h-full"
+                roundedClass="rounded-none"
+              />
+            </button>
 
             <div className="min-w-0 flex-1 px-3.5 flex flex-col justify-center overflow-hidden">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={track.videoId}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.16, ease: APPLE_EASE }}
-                  className="min-w-0"
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={onToggleLyrics}
+                  className="text-[12.5px] font-semibold text-slate-900 dark:text-white truncate text-left hover:underline cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <button
-                      type="button"
-                      onClick={onToggleLyrics}
-                      className="text-[12.5px] font-semibold text-slate-900 dark:text-white truncate text-left hover:underline cursor-pointer"
-                    >
-                      {track.title}
-                    </button>
-                    <span className="font-mono-tabular text-[10.5px] text-slate-500 dark:text-neutral-400 shrink-0">
-                      {formatTime(currentTime)} / {formatTime(effectiveDuration)}
-                    </span>
-                  </div>
-                  {statusNote ? (
-                    <p className="text-[11px] text-[#FA243C] truncate leading-tight font-medium">
-                      {statusNote}
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onArtistClick(track.artists[0]?.id, track.artistText)}
-                      className="text-[11px] text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white truncate text-left leading-tight cursor-pointer block max-w-full"
-                    >
-                      {track.artistText}
-                    </button>
-                  )}
-                </motion.div>
-              </AnimatePresence>
+                  {track.title}
+                </button>
+                <LcdTrackTime duration={effectiveDuration} />
+              </div>
+              {statusNote ? (
+                <p className="text-[11px] text-[#FA243C] truncate leading-tight font-medium">
+                  {statusNote}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onArtistClick(track.artists[0]?.id, track.artistText)}
+                  className="text-[11px] text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white truncate text-left leading-tight cursor-pointer block max-w-full"
+                >
+                  {track.artistText}
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-0.5 pr-1.5 shrink-0">
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.78 }}
-                animate={isLiked ? { scale: [1, 1.28, 1] } : { scale: 1 }}
-                transition={{ duration: 0.28 }}
                 onClick={() => onToggleLike(track)}
-                className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-7 h-7 rounded-md flex items-center justify-center transition-[colors,transform] active:scale-75 cursor-pointer ${
                   isLiked
                     ? 'text-[#FA243C]'
                     : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -325,51 +333,30 @@ export function DesktopAppleToolbar({
                 aria-label={isLiked ? 'Unlike' : 'Like'}
               >
                 <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}`} />
-              </motion.button>
-              <motion.button
+              </button>
+              <button
                 type="button"
-                whileTap={{ scale: 0.85 }}
                 onClick={() => onOpenPlaylistPicker(track)}
-                className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-[colors,transform] active:scale-90 cursor-pointer"
                 title="Add to Playlist"
                 aria-label="Add to Playlist"
               >
                 <ListPlus className="w-3.5 h-3.5" />
-              </motion.button>
+              </button>
             </div>
 
-            {/* Bottom Interactive Scrubber inside Apple Music LCD */}
-            <div
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-                onSeek(ratio * effectiveDuration);
-              }}
-              className="absolute bottom-0 left-[46px] right-0 h-[3px] hover:h-[5px] transition-all bg-black/10 dark:bg-white/15 cursor-pointer"
-              role="slider"
-              aria-label="Seek track"
-              aria-valuemin={0}
-              aria-valuemax={Math.round(effectiveDuration)}
-              aria-valuenow={Math.round(currentTime)}
-              tabIndex={0}
-            >
-              <div
-                className="h-full bg-[#FA243C] transition-all duration-150"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
+            <LcdProgressScrubber duration={effectiveDuration} onSeek={onSeek} />
           </div>
         )}
       </div>
 
-      {/* Right Zone: Volume + Quick Utilities + Listen Together + Liquid Glass Toggle + Auth */}
+      {/* Right Zone: Volume + Utilities + Listen Together + Sorted UI Style Picker + Theme + Auth */}
       <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
         <div className="hidden xl:flex items-center gap-1.5 mr-1">
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.86 }}
             onClick={onToggleMute}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white transition-transform active:scale-90 cursor-pointer"
             aria-label={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted || volume === 0 ? (
@@ -377,7 +364,7 @@ export function DesktopAppleToolbar({
             ) : (
               <Volume2 className="w-3.5 h-3.5" />
             )}
-          </motion.button>
+          </button>
           <input
             type="range"
             min={0}
@@ -390,23 +377,21 @@ export function DesktopAppleToolbar({
         </div>
 
         {track && (
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.86 }}
             onClick={() => onDownload(track)}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-[#FA243C] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-[#FA243C] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[colors,transform] active:scale-90 cursor-pointer"
             title="Download (FLAC, M4A, MP3, MP4)"
             aria-label="Download current track"
           >
             <Download className="w-4 h-4" />
-          </motion.button>
+          </button>
         )}
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.86 }}
           onClick={onToggleLyrics}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-[colors,transform] active:scale-90 cursor-pointer ${
             showLyricsView
               ? 'bg-[#FA243C] text-white shadow-sm'
               : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -415,14 +400,13 @@ export function DesktopAppleToolbar({
           aria-label="Toggle Lyrics"
         >
           <MessageSquareQuote className="w-4 h-4" />
-        </motion.button>
+        </button>
 
         {track && (
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.86 }}
             onClick={onToggleVideo}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-[colors,transform] active:scale-90 cursor-pointer ${
               showVideo
                 ? 'bg-[#FA243C] text-white shadow-sm'
                 : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -431,14 +415,13 @@ export function DesktopAppleToolbar({
             aria-label="Toggle Music Video"
           >
             <Video className="w-4 h-4" />
-          </motion.button>
+          </button>
         )}
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.86 }}
           onClick={onToggleQueue}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-[colors,transform] active:scale-90 cursor-pointer ${
             showQueue
               ? 'bg-[#FA243C] text-white shadow-sm'
               : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -447,13 +430,12 @@ export function DesktopAppleToolbar({
           aria-label="Toggle Queue"
         >
           <ListMusic className="w-4 h-4" />
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.9 }}
           onClick={onOpenListenTogether}
-          className={`relative h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+          className={`relative h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-semibold transition-[colors,transform] active:scale-95 cursor-pointer ${
             inListenRoom
               ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
               : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -463,40 +445,38 @@ export function DesktopAppleToolbar({
         >
           <Radio className={`w-4 h-4 ${inListenRoom ? 'animate-pulse' : ''}`} />
           {inListenRoom && <span className="font-mono-tabular">{listenRoomParticipants}</span>}
-        </motion.button>
+        </button>
 
-        <motion.button
+        {/* Single Clean Appearance & UI Effect Picker Trigger */}
+        <button
           type="button"
-          whileTap={{ scale: 0.92 }}
-          onClick={onToggleLiquidGlass}
-          className={`h-8 px-2 rounded-lg flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-            liquidGlass
-              ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
-              : 'text-slate-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-          }`}
-          title={liquidGlass ? 'Liquid Glass UI: ON (click to turn OFF)' : 'Liquid Glass UI: OFF (click to turn ON)'}
-          aria-label="Toggle Liquid Glass UI"
+          onClick={onOpenStylePicker}
+          className="glass-pill h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-neutral-200 transition-transform active:scale-95 cursor-pointer"
+          title={`UI Style: ${activeStyle.name} (click to switch effects)`}
+          aria-label="Choose UI Effect"
         >
-          <Droplets className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">{liquidGlass ? 'Glass On' : 'Glass Off'}</span>
-        </motion.button>
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/40"
+            style={{ backgroundColor: activeStyle.previewAccent }}
+          />
+          <Palette className="w-3.5 h-3.5 text-slate-500 dark:text-neutral-300" />
+          <span className="hidden lg:inline">{activeStyle.shortName}</span>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.86, rotate: 20 }}
           onClick={onToggleTheme}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[colors,transform] active:scale-90 cursor-pointer"
           title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           aria-label="Toggle theme"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
-          whileTap={{ scale: 0.92 }}
           onClick={onOpenAccount}
-          className="ml-0.5 h-8 rounded-full flex items-center gap-1.5 cursor-pointer transition-all shrink-0"
+          className="ml-0.5 h-8 rounded-full flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95 shrink-0"
           title={user ? `${user.displayName || 'Account'} · Synced` : 'Sign In with Google'}
           aria-label="Account & Sign In"
         >
@@ -519,18 +499,17 @@ export function DesktopAppleToolbar({
               <span>Sign In</span>
             </span>
           )}
-        </motion.button>
+        </button>
       </div>
     </header>
   );
-}
+});
 
-/** iOS 26 Liquid Glass Floating Mini-Player (< md Mobile View) */
-export function MobileMiniPlayer({
+/** Responsive Floating Mini-Player (< md Mobile View) */
+export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   track,
   isPlaying,
   isBuffering,
-  currentTime,
   duration,
   isLiked,
   onTogglePlay,
@@ -543,7 +522,6 @@ export function MobileMiniPlayer({
   | 'track'
   | 'isPlaying'
   | 'isBuffering'
-  | 'currentTime'
   | 'duration'
   | 'isLiked'
   | 'onTogglePlay'
@@ -553,93 +531,64 @@ export function MobileMiniPlayer({
   | 'onToggleLyrics'
 >) {
   const effectiveDuration = track ? (duration > 0 ? duration : track.durationSec || 240) : 240;
-  const pct = track ? Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100)) : 0;
 
   return (
     <AnimatePresence>
       {track && (
         <motion.div
-          initial={{ opacity: 0, y: 36, scale: 0.94 }}
+          initial={{ opacity: 0, y: 24, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 32, scale: 0.94 }}
+          exit={{ opacity: 0, y: 24, scale: 0.96 }}
           transition={APPLE_SPRING}
           className="glass-dock md:hidden fixed bottom-[76px] inset-x-3 z-40 rounded-2xl overflow-hidden"
         >
-          <div className="h-[56px] px-2.5 flex items-center justify-between gap-2.5">
-            <motion.button
+          <div className="h-[58px] px-2.5 flex items-center justify-between gap-2">
+            <button
               type="button"
-              whileTap={{ scale: 0.98 }}
               onClick={onToggleLyrics}
-              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer active:opacity-80"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={track.videoId}
-                  initial={{ opacity: 0, scale: 0.88 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.88 }}
-                  transition={{ duration: 0.18, ease: APPLE_EASE }}
-                  className="shrink-0"
-                >
-                  <CoverArt
-                    src={track.thumbnail}
-                    alt={track.title}
-                    className="w-10 h-10 shadow-sm"
-                    roundedClass="rounded-[10px]"
-                  />
-                </motion.div>
-              </AnimatePresence>
+              <CoverArt
+                src={track.thumbnail}
+                alt={track.title}
+                className="w-10 h-10 shadow-sm shrink-0"
+                roundedClass="rounded-[10px]"
+              />
               <div className="min-w-0 flex-1 overflow-hidden">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={track.videoId}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.16, ease: APPLE_EASE }}
-                  >
-                    <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
-                      {track.title}
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-neutral-400 truncate">
-                      {track.artistText}
-                    </p>
-                  </motion.div>
-                </AnimatePresence>
+                <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
+                  {track.title}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-neutral-400 truncate">
+                  {track.artistText}
+                </p>
               </div>
-            </motion.button>
+            </button>
 
             <div className="flex items-center gap-0.5 shrink-0">
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.78 }}
-                animate={isLiked ? { scale: [1, 1.28, 1] } : { scale: 1 }}
-                transition={{ duration: 0.28 }}
                 onClick={() => onToggleLike(track)}
-                className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform active:scale-75 cursor-pointer ${
                   isLiked ? 'text-[#FA243C]' : 'text-slate-500 dark:text-neutral-300'
                 }`}
                 aria-label={isLiked ? 'Unlike' : 'Like'}
               >
                 <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
-              </motion.button>
+              </button>
 
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.85 }}
                 onClick={() => onOpenPlaylistPicker(track)}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-300 cursor-pointer"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-slate-500 dark:text-neutral-300 transition-transform active:scale-90 cursor-pointer"
                 aria-label="Add to playlist"
               >
                 <ListPlus className="w-4 h-4" />
-              </motion.button>
+              </button>
 
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.86 }}
-                transition={SNAPPY_SPRING}
                 onClick={onTogglePlay}
-                className="w-9 h-9 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center shadow-sm cursor-pointer"
+                className="w-10 h-10 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 flex items-center justify-center shadow-sm transition-transform active:scale-90 cursor-pointer"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isBuffering ? (
@@ -649,31 +598,28 @@ export function MobileMiniPlayer({
                 ) : (
                   <Play className="w-4 h-4 fill-current ml-0.5" />
                 )}
-              </motion.button>
+              </button>
 
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.86 }}
                 onClick={onNext}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-700 dark:text-neutral-200 cursor-pointer"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-slate-700 dark:text-neutral-200 transition-transform active:scale-90 cursor-pointer"
                 aria-label="Next"
               >
                 <SkipForward className="w-4 h-4 fill-current" />
-              </motion.button>
+              </button>
             </div>
           </div>
 
-          <div className="h-[2.5px] w-full bg-black/10 dark:bg-white/10">
-            <div className="h-full bg-[#FA243C] transition-all duration-150" style={{ width: `${pct}%` }} />
-          </div>
+          <MiniPlayerProgressBar duration={effectiveDuration} />
         </motion.div>
       )}
     </AnimatePresence>
   );
-}
+});
 
-/** Floating Liquid Glass Bottom Navigation Capsule + Circular Search Pill (< md Mobile View) */
-export function MobileLiquidDock({
+/** Interactive Slideable Bottom Dock + Search Pill (< md Mobile View) */
+export const MobileLiquidDock = memo(function MobileLiquidDock({
   activeView,
   inListenRoom,
   onNavigate,
@@ -686,64 +632,205 @@ export function MobileLiquidDock({
     id: 'home' | 'library' | 'listen-together';
     label: string;
     icon: typeof Home;
-  }[] = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'library', label: 'Library', icon: FolderHeart },
-    { id: 'listen-together', label: 'Listen', icon: Radio },
-  ];
+  }[] = useMemo(
+    () => [
+      { id: 'home', label: 'Home', icon: Home },
+      { id: 'library', label: 'Library', icon: FolderHeart },
+      { id: 'listen-together', label: 'Listen', icon: Radio },
+    ],
+    []
+  );
+
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [slotWidth, setSlotWidth] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const dragStartRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    moved: boolean;
+    rectLeft: number;
+    width: number;
+    lastNavIdx: number;
+  } | null>(null);
+
+  const rawX = useMotionValue(0);
+  const springX = useSpring(rawX, DOCK_SPRING);
+
+  const activeIdx = navItems.findIndex((i) => i.id === activeView);
+  const displayIdx = isDragging && hoveredIdx !== null ? hoveredIdx : activeIdx;
+
+  const measureDock = useCallback(() => {
+    const el = dockRef.current;
+    if (!el) return 0;
+    const innerWidth = Math.max(0, el.clientWidth - 8);
+    const w = innerWidth / navItems.length;
+    setSlotWidth(w);
+    return w;
+  }, [navItems.length]);
+
+  useEffect(() => {
+    measureDock();
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const w = measureDock();
+      if (!isDragging && activeIdx >= 0 && w > 0) {
+        rawX.set(activeIdx * w);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeIdx, isDragging, measureDock, rawX]);
+
+  useEffect(() => {
+    if (isDragging) return;
+    const w = slotWidth || measureDock();
+    if (activeIdx >= 0 && w > 0) {
+      rawX.set(activeIdx * w);
+    }
+  }, [activeIdx, isDragging, measureDock, rawX, slotWidth]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = dockRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const innerWidth = Math.max(1, rect.width - 8);
+    const w = innerWidth / navItems.length;
+    setSlotWidth(w);
+
+    const relX = Math.max(0, Math.min(innerWidth, e.clientX - rect.left - 4));
+    const idx = Math.max(0, Math.min(navItems.length - 1, Math.floor(relX / w)));
+
+    el.setPointerCapture(e.pointerId);
+    dragStartRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      moved: false,
+      rectLeft: rect.left + 4,
+      width: innerWidth,
+      lastNavIdx: activeIdx,
+    };
+
+    setIsDragging(true);
+    setHoveredIdx(idx);
+
+    const targetX = Math.max(0, Math.min(innerWidth - w, relX - w / 2));
+    rawX.set(targetX);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStartRef.current;
+    if (!state || state.pointerId !== e.pointerId) return;
+
+    const w = state.width / navItems.length;
+    const relX = Math.max(0, Math.min(state.width, e.clientX - state.rectLeft));
+    if (Math.abs(e.clientX - state.startClientX) > 6) {
+      state.moved = true;
+    }
+
+    const clampedX = Math.max(0, Math.min(state.width - w, relX - w / 2));
+    rawX.set(clampedX);
+
+    const idx = Math.max(0, Math.min(navItems.length - 1, Math.floor(relX / w)));
+    setHoveredIdx(idx);
+
+    if (state.moved && idx !== state.lastNavIdx) {
+      state.lastNavIdx = idx;
+      onNavigate(navItems[idx].id);
+    }
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStartRef.current;
+    if (!state || state.pointerId !== e.pointerId) return;
+    dragStartRef.current = null;
+    try {
+      if (dockRef.current?.hasPointerCapture(e.pointerId)) {
+        dockRef.current.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+
+    const w = state.width / navItems.length;
+    const relX = Math.max(0, Math.min(state.width, e.clientX - state.rectLeft));
+    const idx = Math.max(0, Math.min(navItems.length - 1, Math.floor(relX / w)));
+
+    setIsDragging(false);
+    setHoveredIdx(null);
+    rawX.set(idx * w);
+    onNavigate(navItems[idx].id);
+  };
 
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-2.5 inset-x-3 z-40 flex items-center gap-2.5 pointer-events-none"
+      className="md:hidden fixed bottom-2.5 inset-x-3 z-40 flex items-center gap-2.5 pointer-events-none select-none"
     >
-      <div className="glass-dock pointer-events-auto flex-1 h-[54px] rounded-full p-1 flex items-center justify-around">
-        {navItems.map((item) => {
+      <div
+        ref={dockRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        role="tablist"
+        aria-label="Slide or tap to switch pages"
+        className="glass-dock pointer-events-auto relative flex-1 h-[56px] rounded-full p-1 flex items-center touch-none cursor-grab active:cursor-grabbing"
+      >
+        {slotWidth > 0 && (displayIdx >= 0 || isDragging) && (
+          <motion.div
+            aria-hidden="true"
+            style={{
+              width: slotWidth,
+              x: springX,
+            }}
+            animate={{
+              scale: isDragging ? 1.07 : 1,
+              opacity: displayIdx >= 0 || isDragging ? 1 : 0,
+            }}
+            transition={DOCK_SPRING}
+            className="glass-lens pointer-events-none absolute top-1 bottom-1 left-1 rounded-full z-0"
+          />
+        )}
+
+        {navItems.map((item, idx) => {
           const Icon = item.icon;
-          const active = activeView === item.id;
+          const active = displayIdx === idx;
           return (
-            <motion.button
+            <div
               key={item.id}
-              type="button"
-              whileTap={{ scale: 0.92 }}
-              onClick={() => onNavigate(item.id)}
-              className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+              role="tab"
+              aria-selected={activeView === item.id}
+              className={`relative z-10 flex-1 h-full rounded-full flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-transform duration-150 ${
                 active
-                  ? 'text-[#FA243C] dark:text-white'
+                  ? 'text-[#FA243C] dark:text-white scale-[1.04]'
                   : 'text-slate-600 dark:text-neutral-300'
               }`}
             >
-              {active && (
-                <motion.span
-                  layoutId="mobile-dock-active-pill"
-                  transition={SNAPPY_SPRING}
-                  className="absolute inset-0 rounded-full bg-black/[0.08] dark:bg-white/[0.17] shadow-sm"
-                />
-              )}
-              <div className="relative z-10">
-                <Icon className={`w-4 h-4 ${active ? 'text-[#FA243C]' : ''}`} />
+              <div className="relative">
+                <Icon className={`w-4 h-4 transition-colors ${active ? 'text-[#FA243C]' : ''}`} />
                 {item.id === 'listen-together' && inListenRoom && (
                   <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 )}
               </div>
-              <span className="relative z-10">{item.label}</span>
-            </motion.button>
+              <span>{item.label}</span>
+            </div>
           );
         })}
       </div>
 
-      <motion.button
+      <button
         type="button"
-        whileTap={{ scale: 0.88 }}
-        transition={SNAPPY_SPRING}
         onClick={() => onNavigate('search')}
-        className={`glass-dock pointer-events-auto w-[54px] h-[54px] rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
-          activeView === 'search' ? 'text-[#FA243C] ring-2 ring-[#FA243C]/40' : 'text-slate-800 dark:text-white'
+        className={`glass-dock pointer-events-auto w-[56px] h-[56px] rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 cursor-pointer ${
+          activeView === 'search' ? 'text-[#FA243C] ring-2 ring-[#FA243C]/45' : 'text-slate-800 dark:text-white'
         }`}
         aria-label="Browse and Search"
       >
         <Search className="w-5 h-5" />
-      </motion.button>
+      </button>
     </nav>
   );
-}
+});

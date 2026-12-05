@@ -1,27 +1,32 @@
 import type { User } from 'firebase/auth';
 import {
+  Check,
   CheckCircle2,
   Cloud,
   Disc3,
   Download,
-  Droplets,
   Film,
   Headphones,
   Loader2,
   LogIn,
   LogOut,
+  Moon,
   Music,
+  Palette,
   Play,
   Plus,
   Radio,
   Sparkles,
+  Sun,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { DownloadFormat, TrackItem, UserPlaylist } from '../types/music';
-import { APPLE_SPRING, SNAPPY_SPRING } from '../utils/motionPresets';
+import { UI_STYLES, type UiStyleId } from '../utils/libraryStorage';
+import { APPLE_SPRING } from '../utils/motionPresets';
 import { CoverArt } from './CoverArt';
 
 interface QueueDrawerProps {
@@ -52,9 +57,9 @@ export function QueueDrawer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.16 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex justify-end bg-black/60"
         >
           <motion.div
             initial={{ x: '100%' }}
@@ -72,25 +77,23 @@ export function QueueDrawer({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.94 }}
                   onClick={onLoadRadio}
                   disabled={loadingRadio}
-                  className="glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-neutral-200 cursor-pointer disabled:opacity-50"
+                  className="glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-neutral-200 active:scale-95 transition-transform cursor-pointer disabled:opacity-50"
                 >
                   <Radio className="w-3.5 h-3.5" />
                   <span>{loadingRadio ? 'Loading...' : 'Fill Radio'}</span>
-                </motion.button>
-                <motion.button
+                </button>
+                <button
                   type="button"
-                  whileTap={{ scale: 0.88 }}
                   onClick={onClose}
-                  className="p-2 rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 transition-transform cursor-pointer"
                   aria-label="Close queue"
                 >
                   <X className="w-4 h-4" />
-                </motion.button>
+                </button>
               </div>
             </div>
 
@@ -106,9 +109,8 @@ export function QueueDrawer({
                 queue.map((item, idx) => {
                   const active = idx === currentIndex;
                   return (
-                    <motion.div
+                    <div
                       key={`${item.videoId}-${idx}`}
-                      whileTap={{ scale: 0.985 }}
                       className={`flex items-center gap-3 p-2 rounded-xl transition-colors ${
                         active
                           ? 'bg-[#FA243C]/12'
@@ -148,17 +150,16 @@ export function QueueDrawer({
                         {item.durationText}
                       </span>
                       {!active && (
-                        <motion.button
+                        <button
                           type="button"
-                          whileTap={{ scale: 0.85 }}
                           onClick={() => onRemoveIndex(idx)}
-                          className="p-1.5 text-slate-400 hover:text-[#FA243C] cursor-pointer"
+                          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FA243C] active:scale-90 cursor-pointer"
                           aria-label={`Remove ${item.title} from queue`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                        </motion.button>
+                        </button>
                       )}
-                    </motion.div>
+                    </div>
                   );
                 })
               )}
@@ -201,29 +202,28 @@ export function PlaylistModals({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.15 }}
             onClick={onCloseCreate}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.93, y: 18 }}
+              initial={{ opacity: 0, scale: 0.95, y: 14 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={APPLE_SPRING}
               onClick={(e) => e.stopPropagation()}
               className="glass-modal w-full max-w-md rounded-3xl p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">New Playlist</h2>
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.88 }}
                   onClick={onCloseCreate}
-                  className="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 cursor-pointer"
                   aria-label="Close modal"
                 >
                   <X className="w-4 h-4" />
-                </motion.button>
+                </button>
               </div>
               <form
                 onSubmit={(e) => {
@@ -246,7 +246,7 @@ export function PlaylistModals({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Late Night Mix"
-                    className="glass-input w-full h-10 px-3 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
+                    className="glass-input w-full h-11 px-3 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
                   />
                 </div>
                 <div>
@@ -258,25 +258,23 @@ export function PlaylistModals({
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Vibes, mood, or notes"
-                    className="glass-input w-full h-10 px-3 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
+                    className="glass-input w-full h-11 px-3 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
-                  <motion.button
+                  <button
                     type="button"
-                    whileTap={{ scale: 0.94 }}
                     onClick={onCloseCreate}
-                    className="px-4 py-2 rounded-full text-xs font-medium text-slate-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                    className="px-4 h-10 rounded-full text-xs font-medium text-slate-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/[0.06] active:scale-95 cursor-pointer"
                   >
                     Cancel
-                  </motion.button>
-                  <motion.button
+                  </button>
+                  <button
                     type="submit"
-                    whileTap={{ scale: 0.94 }}
-                    className="px-5 py-2 rounded-full bg-[#FA243C] hover:opacity-90 text-white text-xs font-semibold cursor-pointer"
+                    className="px-5 h-10 rounded-full bg-[#FA243C] hover:opacity-90 text-white text-xs font-semibold active:scale-95 cursor-pointer"
                   >
                     Create
-                  </motion.button>
+                  </button>
                 </div>
               </form>
             </motion.div>
@@ -290,14 +288,14 @@ export function PlaylistModals({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.15 }}
             onClick={onClosePicker}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.93, y: 18 }}
+              initial={{ opacity: 0, scale: 0.95, y: 14 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={APPLE_SPRING}
               onClick={(e) => e.stopPropagation()}
               className="glass-modal w-full max-w-sm rounded-3xl p-5 space-y-4"
@@ -319,15 +317,14 @@ export function PlaylistModals({
                     </p>
                   </div>
                 </div>
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.88 }}
                   onClick={onClosePicker}
-                  className="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 cursor-pointer"
                   aria-label="Close picker"
                 >
                   <X className="w-4 h-4" />
-                </motion.button>
+                </button>
               </div>
 
               <form
@@ -345,31 +342,29 @@ export function PlaylistModals({
                   value={quickName}
                   onChange={(e) => setQuickName(e.target.value)}
                   placeholder="New playlist name..."
-                  className="glass-input flex-1 h-9 px-3 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
+                  className="glass-input flex-1 h-10 px-3 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FA243C]"
                 />
-                <motion.button
+                <button
                   type="submit"
-                  whileTap={{ scale: 0.94 }}
                   disabled={!quickName.trim()}
-                  className="h-9 px-3.5 rounded-xl bg-[#FA243C] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer shrink-0"
+                  className="h-10 px-3.5 rounded-xl bg-[#FA243C] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 active:scale-95 cursor-pointer shrink-0"
                 >
                   Create &amp; Add
-                </motion.button>
+                </button>
               </form>
 
               <div className="space-y-1.5 max-h-60 overflow-y-auto">
                 {playlists.map((pl) => {
                   const already = pl.tracks.some((t) => t.videoId === pickerTrack.videoId);
                   return (
-                    <motion.button
+                    <button
                       key={pl.id}
                       type="button"
-                      whileTap={{ scale: 0.98 }}
                       onClick={() => {
                         onAddTrackToPlaylist(pl.id, pickerTrack);
                         onClosePicker();
                       }}
-                      className="glass-card w-full flex items-center justify-between p-2.5 rounded-xl text-left cursor-pointer"
+                      className="glass-card w-full flex items-center justify-between p-2.5 rounded-xl text-left active:scale-[0.98] transition-transform cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <CoverArt
@@ -390,7 +385,7 @@ export function PlaylistModals({
                       <span className="text-xs font-semibold text-[#FA243C] shrink-0">
                         {already ? 'Added' : <Plus className="w-4 h-4" />}
                       </span>
-                    </motion.button>
+                    </button>
                   );
                 })}
               </div>
@@ -530,14 +525,14 @@ export function DownloadFormatModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.15 }}
           onClick={() => !downloadingFormat && onClose()}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.93, y: 18 }}
+            initial={{ opacity: 0, scale: 0.95, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={APPLE_SPRING}
             onClick={(e) => e.stopPropagation()}
             className="glass-modal w-full max-w-md rounded-3xl p-6 space-y-5"
@@ -562,42 +557,35 @@ export function DownloadFormatModal({
                   </p>
                 </div>
               </div>
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.88 }}
                 onClick={() => !downloadingFormat && onClose()}
                 disabled={Boolean(downloadingFormat)}
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer disabled:opacity-40"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 cursor-pointer disabled:opacity-40"
                 aria-label="Close download modal"
               >
                 <X className="w-4 h-4" />
-              </motion.button>
+              </button>
             </div>
 
-            {/* Verification banner */}
             {checking ? (
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] text-xs text-slate-600 dark:text-neutral-300">
                 <Loader2 className="w-4 h-4 animate-spin text-[#FA243C] shrink-0" />
                 <span>Verifying exact studio master match...</span>
               </div>
             ) : availability.checked && availability.available ? (
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300"
-              >
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span className="truncate">
                   Matched: <strong>{availability.matchedTitle}</strong> · {availability.matchedArtist}
                 </span>
-              </motion.div>
+              </div>
             ) : availability.checked ? (
               <div className="px-3.5 py-3 rounded-xl bg-[#FA243C]/10 text-xs text-[#FA243C] leading-relaxed">
                 {availability.error}
               </div>
             ) : null}
 
-            {/* Strictly 4 format options: FLAC, M4A, MP3, MP4 */}
             <div className="space-y-2">
               {FORMAT_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
@@ -606,13 +594,12 @@ export function DownloadFormatModal({
                 const disabled = checking || !availability.available || Boolean(downloadingFormat);
 
                 return (
-                  <motion.button
+                  <button
                     key={opt.id}
                     type="button"
-                    whileTap={!disabled ? { scale: 0.98 } : undefined}
                     disabled={disabled}
                     onClick={() => onConfirmDownload(track, opt.id)}
-                    className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition-transform active:scale-[0.98] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       opt.accent
                         ? 'border-[#FA243C]/35 bg-[#FA243C]/[0.08] hover:bg-[#FA243C]/[0.14]'
                         : 'glass-card'
@@ -655,14 +642,178 @@ export function DownloadFormatModal({
                         <Download className="w-4 h-4 text-slate-400" />
                       )}
                     </div>
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
 
             <p className="text-[11px] text-slate-500 dark:text-neutral-400 text-center">
-              Downloads save both to your device and RonzaiMusic Offline Library.
+              Downloads save both to your device and Auronix Offline Library.
             </p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Sorted Multi-Effect UI Style Picker Modal */
+interface StylePickerModalProps {
+  open: boolean;
+  uiStyle: UiStyleId;
+  theme: 'dark' | 'light';
+  onClose: () => void;
+  onSelectStyle: (id: UiStyleId) => void;
+  onToggleTheme: () => void;
+}
+
+export function StylePickerModal({
+  open,
+  uiStyle,
+  theme,
+  onClose,
+  onSelectStyle,
+  onToggleTheme,
+}: StylePickerModalProps) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={APPLE_SPRING}
+            onClick={(e) => e.stopPropagation()}
+            className="glass-modal w-full max-w-lg rounded-3xl p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#FA243C]/12 text-[#FA243C] flex items-center justify-center shrink-0">
+                  <Palette className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
+                    Appearance &amp; UI Effects
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-neutral-400">
+                    Pick a surface engine tuned for your device
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 cursor-pointer"
+                aria-label="Close UI style picker"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Crisp Light / Dark Mode Switcher */}
+            <div className="glass-input p-1 rounded-2xl grid grid-cols-2 gap-1">
+              <button
+                type="button"
+                onClick={() => theme !== 'light' && onToggleTheme()}
+                className={`h-10 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
+                  theme === 'light'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5 text-amber-500" />
+                <span>Light Mode</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => theme !== 'dark' && onToggleTheme()}
+                className={`h-10 rounded-xl flex items-center justify-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
+                  theme === 'dark'
+                    ? 'bg-slate-900 text-white shadow-sm ring-1 ring-white/10'
+                    : 'text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5 text-sky-400" />
+                <span>Dark Mode</span>
+              </button>
+            </div>
+
+            {/* Cleanly Sorted 5 Surface Effects */}
+            <div className="space-y-2.5">
+              {UI_STYLES.map((opt) => {
+                const active = uiStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onSelectStyle(opt.id)}
+                    className={`w-full flex items-center gap-3.5 p-3 rounded-2xl text-left transition-all active:scale-[0.985] cursor-pointer ${
+                      active
+                        ? 'glass-card ring-2 ring-[#FA243C]'
+                        : 'glass-card hover:opacity-95'
+                    }`}
+                  >
+                    {/* Visual Mini Surface Swatch */}
+                    <div
+                      className="w-14 h-11 rounded-xl shrink-0 relative overflow-hidden ring-1 ring-white/20 flex items-center justify-center"
+                      style={{ background: opt.previewBg }}
+                    >
+                      <div
+                        className="w-7 h-4 rounded-md border border-white/30"
+                        style={{
+                          background:
+                            opt.id === 'neumorphism'
+                              ? 'rgba(255,255,255,0.12)'
+                              : opt.id === 'liquid-glass'
+                                ? 'rgba(255,255,255,0.22)'
+                                : 'rgba(255,255,255,0.08)',
+                        }}
+                      />
+                      <span
+                        className="absolute bottom-1 right-1 w-2 h-2 rounded-full"
+                        style={{ backgroundColor: opt.previewAccent }}
+                      />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          {opt.name}
+                        </span>
+                        {!opt.usesBlur && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <Zap className="w-2.5 h-2.5" />
+                            Fast
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-neutral-400 line-clamp-1 mt-0.5">
+                        {opt.tagline}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                        active
+                          ? 'bg-[#FA243C] text-white'
+                          : 'border border-black/15 dark:border-white/20'
+                      }`}
+                    >
+                      {active && <Check className="w-3.5 h-3.5" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </motion.div>
         </motion.div>
       )}
@@ -675,11 +826,11 @@ interface AccountModalProps {
   user: User | null;
   signingIn: boolean;
   authError: string | null;
-  liquidGlass: boolean;
+  uiStyle: UiStyleId;
   onClose: () => void;
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
-  onToggleLiquidGlass: () => void;
+  onOpenStylePicker: () => void;
   onOpenSettings: () => void;
 }
 
@@ -688,13 +839,15 @@ export function AccountModal({
   user,
   signingIn,
   authError,
-  liquidGlass,
+  uiStyle,
   onClose,
   onSignIn,
   onSignOut,
-  onToggleLiquidGlass,
+  onOpenStylePicker,
   onOpenSettings,
 }: AccountModalProps) {
+  const activeStyle = UI_STYLES.find((s) => s.id === uiStyle) || UI_STYLES[0];
+
   return (
     <AnimatePresence>
       {open && (
@@ -702,14 +855,14 @@ export function AccountModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.15 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.93, y: 18 }}
+            initial={{ opacity: 0, scale: 0.95, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={APPLE_SPRING}
             onClick={(e) => e.stopPropagation()}
             className="glass-modal w-full max-w-md rounded-3xl p-6 space-y-5"
@@ -717,21 +870,20 @@ export function AccountModal({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FA243C]">
-                  RonzaiMusic Account
+                  Auronix Account
                 </p>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                   {user ? 'Cloud Sync Active' : 'Sign in to Sync'}
                 </h2>
               </div>
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.88 }}
                 onClick={onClose}
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white active:scale-90 cursor-pointer"
                 aria-label="Close account dialog"
               >
                 <X className="w-4 h-4" />
-              </motion.button>
+              </button>
             </div>
 
             {user ? (
@@ -750,7 +902,7 @@ export function AccountModal({
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                    {user.displayName || 'RonzaiMusic Listener'}
+                    {user.displayName || 'Auronix Listener'}
                   </p>
                   <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
                     <Cloud className="w-3.5 h-3.5" />
@@ -761,7 +913,7 @@ export function AccountModal({
             ) : (
               <div className="glass-card rounded-2xl p-4 space-y-2">
                 <p className="text-xs text-slate-600 dark:text-neutral-300 leading-relaxed">
-                  Sign in with Google to sync your custom playlists, liked songs, Liquid Glass preferences, and display name across sessions and Listen Together rooms.
+                  Sign in with Google to sync your custom playlists, liked songs, theme preferences, and display name across sessions and Listen Together rooms.
                 </p>
               </div>
             )}
@@ -772,64 +924,63 @@ export function AccountModal({
               </div>
             )}
 
-            {/* Quick Liquid Glass Switch */}
+            {/* Sorted UI Effect Switcher */}
             <div className="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Droplets className="w-4 h-4 text-sky-500 shrink-0" />
-                <div>
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">Liquid Glass UI</p>
-                  <p className="text-[11px] text-slate-500 dark:text-neutral-400">
-                    {liquidGlass ? 'Refractive glass active' : 'Classic solid mode'}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ring-1 ring-white/20"
+                  style={{ background: activeStyle.previewBg }}
+                >
+                  <Palette className="w-4 h-4 text-white" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                    UI Style · {activeStyle.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-neutral-400 truncate">
+                    Basic, Liquid Glass, Neumorphism &amp; more
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                role="switch"
-                aria-checked={liquidGlass}
-                onClick={onToggleLiquidGlass}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                  liquidGlass ? 'bg-[#FA243C]' : 'bg-black/15 dark:bg-white/20'
-                }`}
+                onClick={() => {
+                  onClose();
+                  onOpenStylePicker();
+                }}
+                className="glass-pill px-3.5 h-9 rounded-full text-xs font-semibold text-slate-800 dark:text-white active:scale-95 transition-transform cursor-pointer shrink-0"
               >
-                <motion.span
-                  animate={{ x: liquidGlass ? 22 : 2 }}
-                  transition={SNAPPY_SPRING}
-                  className="inline-block h-5 w-5 rounded-full bg-white shadow-sm"
-                />
+                Switch
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.94 }}
                 onClick={() => {
                   onClose();
                   onOpenSettings();
                 }}
-                className="glass-pill px-4 h-10 rounded-full text-xs font-semibold text-slate-700 dark:text-neutral-200 cursor-pointer"
+                className="glass-pill px-4 h-10 rounded-full text-xs font-semibold text-slate-700 dark:text-neutral-200 active:scale-95 transition-transform cursor-pointer"
               >
                 All Settings
-              </motion.button>
+              </button>
 
               {user ? (
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.94 }}
                   onClick={onSignOut}
-                  className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-950 text-xs font-semibold hover:opacity-90 active:scale-95 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
-                </motion.button>
+                </button>
               ) : (
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.94 }}
                   disabled={signingIn}
                   onClick={onSignIn}
-                  className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 disabled:opacity-50 cursor-pointer shadow-lg shadow-[#FA243C]/25"
+                  className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 disabled:opacity-50 active:scale-95 cursor-pointer shadow-lg shadow-[#FA243C]/25"
                 >
                   {signingIn ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -837,7 +988,7 @@ export function AccountModal({
                     <LogIn className="w-4 h-4" />
                   )}
                   <span>{signingIn ? 'Signing in...' : 'Continue with Google'}</span>
-                </motion.button>
+                </button>
               )}
             </div>
           </motion.div>

@@ -1,7 +1,6 @@
 import {
   ChevronLeft,
   Disc3,
-  Droplets,
   FolderHeart,
   HardDriveDownload,
   Heart,
@@ -11,6 +10,7 @@ import {
   LogIn,
   Menu,
   Mic2,
+  Palette,
   Plus,
   Radio,
   Search,
@@ -37,6 +37,7 @@ import {
   DownloadFormatModal,
   PlaylistModals,
   QueueDrawer,
+  StylePickerModal,
 } from './components/Modals';
 import {
   DesktopAppleToolbar,
@@ -77,6 +78,7 @@ import {
 } from './utils/downloadStore';
 import {
   EQ_PRESETS,
+  UI_STYLES,
   loadHistoryTracks,
   loadLikedTracks,
   loadSearchHistory,
@@ -88,6 +90,7 @@ import {
   saveSettings,
   saveUserPlaylists,
   type AppSettings,
+  type UiStyleId,
 } from './utils/libraryStorage';
 
 type RouteState =
@@ -124,6 +127,7 @@ export default function App() {
 
   const { user, signingIn, authError, signInWithGoogle, logout } = useFirebaseAuth();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [stylePickerOpen, setStylePickerOpen] = useState(false);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
@@ -171,13 +175,20 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [headerQuery, settings.region]);
 
-  // Sync dark theme & Liquid Glass class on <html>
+  // Sync dark theme & sorted UI Effect classes on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (settings.theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
-    if (settings.liquidGlass) root.classList.add('liquid-glass');
+
+    UI_STYLES.forEach((styleOpt) => {
+      root.classList.remove(`style-${styleOpt.id}`);
+    });
+    root.classList.add(`style-${settings.uiStyle}`);
+
+    if (settings.uiStyle === 'liquid-glass') root.classList.add('liquid-glass');
     else root.classList.remove('liquid-glass');
+
     saveSettings(settings);
   }, [settings]);
 
@@ -200,7 +211,23 @@ export default function App() {
         ]);
 
         if (cloudSettings) {
-          setSettings((prev) => ({ ...prev, ...cloudSettings }));
+          setSettings((prev) => {
+            const keepCustomStyle =
+              prev.uiStyle === 'neumorphism' ||
+              prev.uiStyle === 'obsidian' ||
+              prev.uiStyle === 'prism';
+            const syncedStyle: UiStyleId = keepCustomStyle
+              ? prev.uiStyle
+              : cloudSettings.liquidGlass
+                ? 'liquid-glass'
+                : 'clean';
+            return {
+              ...prev,
+              ...cloudSettings,
+              uiStyle: syncedStyle,
+              liquidGlass: syncedStyle === 'liquid-glass',
+            };
+          });
         } else {
           void saveCloudSettings(user.uid, settings);
         }
@@ -267,6 +294,24 @@ export default function App() {
       });
     },
     [user]
+  );
+
+  const handleSelectUiStyle = useCallback(
+    (styleId: UiStyleId) => {
+      updateSettings((s) => ({
+        ...s,
+        uiStyle: styleId,
+        liquidGlass: styleId === 'liquid-glass',
+      }));
+      const found = UI_STYLES.find((u) => u.id === styleId);
+      if (found) showToast(`UI Effect: ${found.name}`);
+    },
+    [showToast, updateSettings]
+  );
+
+  const activeStyleMeta = useMemo(
+    () => UI_STYLES.find((s) => s.id === settings.uiStyle) || UI_STYLES[0],
+    [settings.uiStyle]
   );
 
   // Home feed state
@@ -377,7 +422,7 @@ export default function App() {
   }, [currentTrack, settings.region]);
 
   const playerControlRef = useRef<{
-    loadTrack: (t: TrackItem, preferredDownloadId?: string) => void;
+    loadTrack: (t: TrackItem, preferredDownloadId?: string, startAtSec?: number, autoplay?: boolean) => void;
     seekTo: (s: number) => void;
     togglePlay: () => void;
   } | null>(null);
@@ -500,7 +545,7 @@ export default function App() {
   const latestSyncRef = useRef({
     currentTrack,
     isPlaying: player.isPlaying,
-    currentTime: player.currentTime,
+    getCurrentTime: player.getCurrentTime,
     loadTrack: player.loadTrack,
     seekTo: player.seekTo,
     play: player.play,
@@ -509,7 +554,7 @@ export default function App() {
   latestSyncRef.current = {
     currentTrack,
     isPlaying: player.isPlaying,
-    currentTime: player.currentTime,
+    getCurrentTime: player.getCurrentTime,
     loadTrack: player.loadTrack,
     seekTo: player.seekTo,
     play: player.play,
@@ -531,20 +576,11 @@ export default function App() {
         setQueue([targetTrack]);
         setQueueIndex(0);
         recordHistory(targetTrack);
-        snap.loadTrack(targetTrack);
-
-        window.setTimeout(() => {
-          const cur = latestSyncRef.current;
-          if (payload.positionSec > 1) {
-            cur.seekTo(payload.positionSec);
-          }
-          if (payload.isPlaying) cur.play();
-          else cur.pause();
-        }, 900);
+        snap.loadTrack(targetTrack, undefined, payload.positionSec, payload.isPlaying);
         return;
       }
 
-      if (Math.abs(snap.currentTime - payload.positionSec) > 2.2) {
+      if (Math.abs(snap.getCurrentTime() - payload.positionSec) > 2.2) {
         snap.seekTo(payload.positionSec);
       }
       if (payload.isPlaying && !snap.isPlaying) {
@@ -561,18 +597,19 @@ export default function App() {
     onToast: showToast,
   });
 
-  // Host automatically broadcasts track / play-pause changes + periodic drift sync
+  // Host automatically broadcasts track / play-pause changes + participant join + drift sync
   useEffect(() => {
     if (!listenTogether.room || !listenTogether.isHost) return;
     listenTogether.broadcastHostSync({
       track: currentTrack,
       isPlaying: player.isPlaying,
-      positionSec: player.currentTime,
+      positionSec: player.getCurrentTime(),
     });
   }, [
     currentTrack?.videoId,
     player.isPlaying,
     listenTogether.room?.code,
+    listenTogether.room?.participants.length,
     listenTogether.isHost,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -583,9 +620,9 @@ export default function App() {
       listenTogether.broadcastHostSync({
         track: snap.currentTrack,
         isPlaying: snap.isPlaying,
-        positionSec: snap.currentTime,
+        positionSec: snap.getCurrentTime(),
       });
-    }, 5000);
+    }, 2500);
     return () => window.clearInterval(timer);
   }, [listenTogether.room?.code, listenTogether.isHost, player.isPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -648,9 +685,9 @@ export default function App() {
         e.preventDefault();
         player.togglePlay();
       } else if (e.code === 'ArrowRight' && currentTrack) {
-        player.seekTo(player.currentTime + 5);
+        player.seekTo(player.getCurrentTime() + 5);
       } else if (e.code === 'ArrowLeft' && currentTrack) {
-        player.seekTo(Math.max(0, player.currentTime - 5));
+        player.seekTo(Math.max(0, player.getCurrentTime() - 5));
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -872,13 +909,17 @@ export default function App() {
   const navigateTo = useCallback((next: RouteState) => {
     setRouteStack((prev) => [...prev, next]);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }, []);
 
   const replaceRoot = useCallback((next: RouteState) => {
-    setRouteStack([next]);
+    setRouteStack((prev) => {
+      const cur = prev[prev.length - 1];
+      if (cur?.view === next.view) return prev;
+      return [next];
+    });
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }, []);
 
   const goBack = useCallback(() => {
@@ -1137,31 +1178,83 @@ export default function App() {
     return currentRoute.view;
   }, [currentRoute]);
 
+  const handleRetryHome = useCallback(() => {
+    void fetchHome(settings.region);
+  }, [fetchHome, settings.region]);
+
+  const handleOpenPicker = useCallback((t: TrackItem) => {
+    setPickerTrack(t);
+  }, []);
+
+  const handleOpenNewPlaylist = useCallback(() => {
+    setCreatePlaylistOpen(true);
+  }, []);
+
+  const handleOpenLibrary = useCallback(() => {
+    navigateTo({ view: 'library' });
+  }, [navigateTo]);
+
+  const handleOpenUserPlaylist = useCallback(
+    (id: string) => {
+      navigateTo({ view: 'user-playlist', id });
+    },
+    [navigateTo]
+  );
+
+  const handleToggleTheme = useCallback(() => {
+    updateSettings((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }));
+  }, [updateSettings]);
+
+  const handleOpenStylePicker = useCallback(() => {
+    setStylePickerOpen(true);
+  }, []);
+
+  const handleOpenListenTogether = useCallback(() => {
+    navigateTo({ view: 'listen-together' });
+  }, [navigateTo]);
+
+  const handleToggleShuffle = useCallback(() => {
+    setShuffle((s) => !s);
+  }, []);
+
+  const handleCycleRepeat = useCallback(() => {
+    setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'));
+  }, []);
+
+  const handleToggleLyrics = useCallback(() => {
+    if (currentRoute.view === 'lyrics') goBack();
+    else navigateTo({ view: 'lyrics' });
+  }, [currentRoute.view, goBack, navigateTo]);
+
+  const handleToggleQueue = useCallback(() => {
+    setQueueOpen((q) => !q);
+  }, []);
+
+  const handleToggleVideo = useCallback(() => {
+    setShowVideo((v) => !v);
+  }, []);
+
+  const handleOpenAccount = useCallback(() => {
+    setAccountModalOpen(true);
+  }, []);
+
+  const handleMobileDockNavigate = useCallback(
+    (view: 'home' | 'library' | 'listen-together' | 'search') => {
+      replaceRoot({ view });
+    },
+    [replaceRoot]
+  );
+
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen bg-[#FAFAFC] dark:bg-[#121215] text-slate-900 dark:text-white flex relative">
-      {/* Subtle Apple Music Ambient Wash */}
-      <AnimatePresence>
-        {currentTrack?.thumbnail && currentRoute.view !== 'lyrics' && (
-          <motion.div
-            key={currentTrack.videoId}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.65, ease: APPLE_EASE }}
-            className="pointer-events-none fixed inset-x-0 top-0 h-80 overflow-hidden z-0"
-          >
-            <img
-              src={currentTrack.thumbnail}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover scale-150 blur-[110px] saturate-200 opacity-15 dark:opacity-25 animate-ambient-drift"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#FAFAFC] dark:to-[#121215]" />
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="min-h-screen text-slate-900 dark:text-white flex relative">
+      {/* Lightweight Subtle Top Wash (Zero blur-3xl compositing stall) */}
+      {currentTrack?.thumbnail && currentRoute.view !== 'lyrics' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-0 h-56 z-0 bg-gradient-to-b from-[#FA243C]/[0.07] to-transparent dark:from-[#FA243C]/[0.11]"
+        />
+      )}
 
       {/* Persistent Media Video Host */}
       <div
@@ -1202,7 +1295,7 @@ export default function App() {
             <Disc3 className="w-4 h-4" />
           </div>
           <span className="font-display text-[17px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-            RonzaiMusic
+            Auronix
           </span>
         </div>
 
@@ -1279,32 +1372,24 @@ export default function App() {
               const Icon = item.icon;
               const active = currentRoute.view === item.id;
               return (
-                <motion.button
+                <button
                   key={item.id}
                   type="button"
-                  whileTap={{ scale: 0.97 }}
                   onClick={() => replaceRoot({ view: item.id as any })}
-                  className={`relative w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[9px] text-[13.5px] font-medium transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[9px] text-[13.5px] font-medium transition-colors active:scale-[0.98] cursor-pointer ${
                     active
-                      ? 'text-[#FA243C] font-semibold'
+                      ? 'bg-[#FA243C]/12 dark:bg-[#FA243C]/18 text-[#FA243C] font-semibold'
                       : 'text-slate-700 dark:text-neutral-300 hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="sidebar-nav-pill"
-                      transition={SNAPPY_SPRING}
-                      className="absolute inset-0 rounded-[9px] bg-[#FA243C]/12 dark:bg-[#FA243C]/18 -z-0"
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-3 min-w-0">
+                  <span className="flex items-center gap-3 min-w-0">
                     <Icon className="w-4 h-4 shrink-0 text-[#FA243C]" />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.live && (
-                    <span className="relative z-10 w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                   )}
-                </motion.button>
+                </button>
               );
             })}
           </div>
@@ -1323,38 +1408,30 @@ export default function App() {
               const Icon = item.icon;
               const active = currentRoute.view === item.id;
               return (
-                <motion.button
+                <button
                   key={item.id}
                   type="button"
-                  whileTap={{ scale: 0.97 }}
                   onClick={() => replaceRoot({ view: item.id as any })}
-                  className={`relative w-full flex items-center justify-between px-2.5 py-2 rounded-[9px] text-[13.5px] font-medium transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[9px] text-[13.5px] font-medium transition-colors active:scale-[0.98] cursor-pointer ${
                     active
-                      ? 'text-[#FA243C] font-semibold'
+                      ? 'bg-[#FA243C]/12 dark:bg-[#FA243C]/18 text-[#FA243C] font-semibold'
                       : 'text-slate-700 dark:text-neutral-300 hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="sidebar-nav-pill"
-                      transition={SNAPPY_SPRING}
-                      className="absolute inset-0 rounded-[9px] bg-[#FA243C]/12 dark:bg-[#FA243C]/18 -z-0"
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-3 min-w-0">
+                  <span className="flex items-center gap-3 min-w-0">
                     <Icon className="w-4 h-4 shrink-0 text-[#FA243C]" />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {typeof item.count === 'number' && item.count > 0 && (
                     <span
-                      className={`relative z-10 font-mono-tabular text-[11px] shrink-0 ml-2 ${
+                      className={`font-mono-tabular text-[11px] shrink-0 ml-2 ${
                         active ? 'text-[#FA243C]' : 'text-slate-400 dark:text-neutral-500'
                       }`}
                     >
                       {item.count}
                     </span>
                   )}
-                </motion.button>
+                </button>
               );
             })}
           </div>
@@ -1452,7 +1529,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 md:hidden flex bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 z-50 md:hidden flex bg-black/65"
           >
             <motion.div
               initial={{ x: '-100%' }}
@@ -1467,17 +1544,16 @@ export default function App() {
                     <div className="w-6 h-6 rounded-md bg-[#FA243C] text-white flex items-center justify-center">
                       <Disc3 className="w-3.5 h-3.5" />
                     </div>
-                    <span className="font-display text-base font-bold">RonzaiMusic</span>
+                    <span className="font-display text-base font-bold">Auronix</span>
                   </div>
-                  <motion.button
+                  <button
                     type="button"
-                    whileTap={{ scale: 0.88 }}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-1.5 text-slate-400 cursor-pointer"
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 active:scale-90 cursor-pointer"
                     aria-label="Close navigation menu"
                   >
                     <X className="w-5 h-5" />
-                  </motion.button>
+                  </button>
                 </div>
 
                 <div className="space-y-1">
@@ -1495,12 +1571,11 @@ export default function App() {
                     const Icon = item.icon;
                     const active = currentRoute.view === item.id;
                     return (
-                      <motion.button
+                      <button
                         key={item.id}
                         type="button"
-                        whileTap={{ scale: 0.97 }}
                         onClick={() => replaceRoot({ view: item.id as any })}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] cursor-pointer ${
                           active
                             ? 'bg-black/[0.06] dark:bg-white/[0.1] text-[#FA243C] dark:text-white font-semibold'
                             : 'text-slate-700 dark:text-neutral-200 hover:bg-black/5 dark:hover:bg-white/[0.06]'
@@ -1508,7 +1583,7 @@ export default function App() {
                       >
                         <Icon className="w-4 h-4 text-[#FA243C]" />
                         <span>{item.label}</span>
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </div>
@@ -1518,18 +1593,17 @@ export default function App() {
                     <span className="text-xs font-semibold text-slate-400 dark:text-neutral-500">
                       Your Playlists
                     </span>
-                    <motion.button
+                    <button
                       type="button"
-                      whileTap={{ scale: 0.92 }}
                       onClick={() => {
                         setMobileMenuOpen(false);
                         setCreatePlaylistOpen(true);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FA243C] text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FA243C] text-white text-xs font-semibold active:scale-95 cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                       <span>New</span>
-                    </motion.button>
+                    </button>
                   </div>
 
                   <div className="space-y-1">
@@ -1538,12 +1612,11 @@ export default function App() {
                         currentRoute.view === 'user-playlist' && currentRoute.id === pl.id;
                       const thumb = pl.cover || pl.tracks[0]?.thumbnail;
                       return (
-                        <motion.button
+                        <button
                           key={pl.id}
                           type="button"
-                          whileTap={{ scale: 0.97 }}
                           onClick={() => replaceRoot({ view: 'user-playlist', id: pl.id })}
-                          className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors active:scale-[0.98] cursor-pointer ${
                             active
                               ? 'bg-[#FA243C]/15 text-[#FA243C] font-semibold'
                               : 'text-slate-700 dark:text-neutral-200 hover:bg-black/5 dark:hover:bg-white/[0.06]'
@@ -1561,7 +1634,7 @@ export default function App() {
                           <span className="font-mono-tabular text-[11px] opacity-65 shrink-0 ml-2">
                             {pl.tracks.length}
                           </span>
-                        </motion.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -1569,7 +1642,7 @@ export default function App() {
               </div>
 
               <p className="text-xs text-slate-500 dark:text-neutral-400 px-2 pt-4">
-                Created by Senpai Ronzai (Piyush Singh)
+                Created by Piyush Singh (Senpai Ronzai)
               </p>
             </motion.div>
             <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
@@ -1584,7 +1657,6 @@ export default function App() {
           track={currentTrack}
           isPlaying={player.isPlaying}
           isBuffering={player.isBuffering}
-          currentTime={player.currentTime}
           duration={player.duration}
           volume={player.volume}
           isMuted={player.isMuted}
@@ -1597,21 +1669,13 @@ export default function App() {
           statusNote={player.statusNote}
           canGoBack={routeStack.length > 1}
           theme={settings.theme}
-          liquidGlass={settings.liquidGlass}
+          uiStyle={settings.uiStyle}
           inListenRoom={Boolean(listenTogether.room)}
           listenRoomParticipants={listenTogether.room?.participants.length || 0}
           user={user}
-          onToggleTheme={() =>
-            updateSettings((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
-          }
-          onToggleLiquidGlass={() =>
-            updateSettings((s) => {
-              const nextVal = !s.liquidGlass;
-              showToast(`Liquid Glass UI turned ${nextVal ? 'ON' : 'OFF'}`);
-              return { ...s, liquidGlass: nextVal };
-            })
-          }
-          onOpenListenTogether={() => navigateTo({ view: 'listen-together' })}
+          onToggleTheme={handleToggleTheme}
+          onOpenStylePicker={handleOpenStylePicker}
+          onOpenListenTogether={handleOpenListenTogether}
           onGoBack={goBack}
           onTogglePlay={player.togglePlay}
           onPrev={handlePrev}
@@ -1619,20 +1683,16 @@ export default function App() {
           onSeek={handleSyncedSeek}
           onVolumeChange={player.setVolume}
           onToggleMute={player.toggleMute}
-          onToggleShuffle={() => setShuffle((s) => !s)}
-          onCycleRepeat={() =>
-            setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))
-          }
+          onToggleShuffle={handleToggleShuffle}
+          onCycleRepeat={handleCycleRepeat}
           onToggleLike={handleToggleLike}
-          onOpenPlaylistPicker={(t) => setPickerTrack(t)}
+          onOpenPlaylistPicker={handleOpenPicker}
           onDownload={handleDownloadTrack}
-          onToggleLyrics={() =>
-            currentRoute.view === 'lyrics' ? goBack() : navigateTo({ view: 'lyrics' })
-          }
-          onToggleQueue={() => setQueueOpen((q) => !q)}
-          onToggleVideo={() => setShowVideo((v) => !v)}
+          onToggleLyrics={handleToggleLyrics}
+          onToggleQueue={handleToggleQueue}
+          onToggleVideo={handleToggleVideo}
           onArtistClick={openArtist}
-          onOpenAccount={() => setAccountModalOpen(true)}
+          onOpenAccount={handleOpenAccount}
         />
 
         {/* Mobile Compact Header (< md) */}
@@ -1721,28 +1781,23 @@ export default function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() =>
-                updateSettings((s) => {
-                  const nextVal = !s.liquidGlass;
-                  showToast(`Liquid Glass UI turned ${nextVal ? 'ON' : 'OFF'}`);
-                  return { ...s, liquidGlass: nextVal };
-                })
-              }
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                settings.liquidGlass
-                  ? 'bg-sky-500/18 text-sky-500'
-                  : 'glass-pill text-slate-500 dark:text-neutral-400'
-              }`}
-              aria-label="Toggle Liquid Glass UI"
-              title={settings.liquidGlass ? 'Liquid Glass ON' : 'Liquid Glass OFF'}
+              onClick={handleOpenStylePicker}
+              className="glass-pill h-9 px-2.5 rounded-full flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-neutral-200 active:scale-95 transition-transform cursor-pointer"
+              aria-label="Choose UI Effect"
+              title={`UI Style: ${activeStyleMeta.name}`}
             >
-              <Droplets className="w-4 h-4" />
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/40"
+                style={{ backgroundColor: activeStyleMeta.previewAccent }}
+              />
+              <Palette className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{activeStyleMeta.shortName}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setAccountModalOpen(true)}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+              onClick={handleOpenAccount}
+              className="w-9 h-9 rounded-full flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
               aria-label="Account & Sign In"
             >
               {user ? (
@@ -1768,15 +1823,8 @@ export default function App() {
         </header>
 
         {/* Scrollable Workspace */}
-        <main className="flex-1 px-4 sm:px-6 lg:px-10 pt-6 pb-40 md:pb-12 max-w-[1380px] w-full mx-auto">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={routeViewKey}
-              initial={{ opacity: 0, y: 12, scale: 0.992 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.994 }}
-              transition={{ duration: 0.2, ease: APPLE_EASE }}
-            >
+        <main className="relative z-10 flex-1 px-4 sm:px-6 lg:px-10 pt-6 pb-40 md:pb-12 max-w-[1380px] w-full mx-auto overflow-x-clip">
+          <div key={routeViewKey} className="animate-view-enter">
           {currentRoute.view === 'home' && (
             <HomeView
               sections={homeSections}
@@ -1788,17 +1836,17 @@ export default function App() {
               isPlaying={player.isPlaying}
               likedIds={likedIds}
               downloadedIds={downloadedIds}
-              onRetry={() => fetchHome(settings.region)}
+              onRetry={handleRetryHome}
               onCardClick={handleCardClick}
               onPlayTrack={handlePlayTrack}
               onToggleLike={handleToggleLike}
               onAddToQueue={handleAddToQueue}
-              onOpenPlaylistPicker={(t) => setPickerTrack(t)}
+              onOpenPlaylistPicker={handleOpenPicker}
               onDownload={handleDownloadTrack}
               onArtistClick={openArtist}
-              onOpenUserPlaylist={(id) => navigateTo({ view: 'user-playlist', id })}
-              onOpenNewPlaylist={() => setCreatePlaylistOpen(true)}
-              onOpenLibrary={() => navigateTo({ view: 'library' })}
+              onOpenUserPlaylist={handleOpenUserPlaylist}
+              onOpenNewPlaylist={handleOpenNewPlaylist}
+              onOpenLibrary={handleOpenLibrary}
             />
           )}
 
@@ -1863,7 +1911,7 @@ export default function App() {
                 listenTogether.createRoom(name, {
                   track: currentTrack,
                   isPlaying: player.isPlaying,
-                  positionSec: player.currentTime,
+                  positionSec: player.getCurrentTime(),
                 })
               }
               onJoinRoom={(code, name) => listenTogether.joinRoom(code, name)}
@@ -1879,7 +1927,6 @@ export default function App() {
               track={currentTrack}
               lyrics={lyrics}
               loadingLyrics={loadingLyrics}
-              currentTime={player.currentTime}
               duration={player.duration}
               isPlaying={player.isPlaying}
               isBuffering={player.isBuffering}
@@ -2003,6 +2050,7 @@ export default function App() {
                 void logout().then(() => showToast('Signed out'));
               }}
               onUpdateSettings={updateSettings}
+              onSelectUiStyle={handleSelectUiStyle}
             />
           )}
 
@@ -2076,8 +2124,7 @@ export default function App() {
               onCardClick={handleCardClick}
             />
           )}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </main>
       </div>
 
@@ -2090,37 +2137,34 @@ export default function App() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.94 }}
             transition={SNAPPY_SPRING}
-            className="fixed bottom-36 md:bottom-8 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-950 text-xs font-semibold shadow-2xl pointer-events-none backdrop-blur-md"
+            className="fixed bottom-36 md:bottom-8 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-950 text-xs font-semibold shadow-2xl pointer-events-none"
           >
             {toast}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* iOS Liquid Glass Floating Mini-Player + Mobile Dock (< md) */}
+      {/* Responsive Floating Mini-Player + Mobile Dock (< md) */}
       <MobileMiniPlayer
         track={currentTrack}
         isPlaying={player.isPlaying}
         isBuffering={player.isBuffering}
-        currentTime={player.currentTime}
         duration={player.duration}
         isLiked={currentTrack ? likedIds.has(currentTrack.videoId) : false}
         onTogglePlay={player.togglePlay}
         onNext={handleNext}
         onToggleLike={handleToggleLike}
-        onOpenPlaylistPicker={(t) => setPickerTrack(t)}
-        onToggleLyrics={() =>
-          currentRoute.view === 'lyrics' ? goBack() : navigateTo({ view: 'lyrics' })
-        }
+        onOpenPlaylistPicker={handleOpenPicker}
+        onToggleLyrics={handleToggleLyrics}
       />
 
       <MobileLiquidDock
         activeView={currentRoute.view}
         inListenRoom={Boolean(listenTogether.room)}
-        onNavigate={(view) => replaceRoot({ view })}
+        onNavigate={handleMobileDockNavigate}
       />
 
-      {/* Queue Drawer & Playlist Modals */}
+      {/* Queue Drawer & Modals */}
       <QueueDrawer
         open={queueOpen}
         queue={queue}
@@ -2161,12 +2205,21 @@ export default function App() {
         onConfirmDownload={handleConfirmDownload}
       />
 
+      <StylePickerModal
+        open={stylePickerOpen}
+        uiStyle={settings.uiStyle}
+        theme={settings.theme}
+        onClose={() => setStylePickerOpen(false)}
+        onSelectStyle={handleSelectUiStyle}
+        onToggleTheme={handleToggleTheme}
+      />
+
       <AccountModal
         open={accountModalOpen}
         user={user}
         signingIn={signingIn}
         authError={authError}
-        liquidGlass={settings.liquidGlass}
+        uiStyle={settings.uiStyle}
         onClose={() => setAccountModalOpen(false)}
         onSignIn={async () => {
           const u = await signInWithGoogle();
@@ -2179,13 +2232,7 @@ export default function App() {
           await logout();
           showToast('Signed out');
         }}
-        onToggleLiquidGlass={() =>
-          updateSettings((s) => {
-            const nextVal = !s.liquidGlass;
-            showToast(`Liquid Glass UI turned ${nextVal ? 'ON' : 'OFF'}`);
-            return { ...s, liquidGlass: nextVal };
-          })
-        }
+        onOpenStylePicker={handleOpenStylePicker}
         onOpenSettings={() => replaceRoot({ view: 'credits' })}
       />
     </div>

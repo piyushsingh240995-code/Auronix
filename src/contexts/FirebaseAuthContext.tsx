@@ -60,7 +60,7 @@ export class ErrorBoundary extends Component<
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[#121215] text-white flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-6 space-y-4 text-center shadow-2xl">
+          <div className="max-w-md w-full rounded-3xl border border-white/15 bg-white/[0.08] p-6 space-y-4 text-center shadow-2xl">
             <h1 className="text-xl font-bold tracking-tight">Something went wrong</h1>
             <p className="text-xs text-neutral-300 leading-relaxed break-words">
               {this.state.message}
@@ -70,7 +70,7 @@ export class ErrorBoundary extends Component<
               onClick={() => window.location.reload()}
               className="px-5 py-2.5 rounded-full bg-[#FA243C] text-white text-xs font-semibold hover:brightness-110 cursor-pointer"
             >
-              Reload RonzaiMusic
+              Reload Auronix
             </button>
           </div>
         </div>
@@ -110,7 +110,7 @@ export async function syncCloudProfile(user: User): Promise<void> {
   const path = `users/${user.uid}`;
   const payload: Record<string, unknown> = {
     uid: user.uid,
-    displayName: (user.displayName || 'RonzaiMusic Listener').slice(0, 120),
+    displayName: (user.displayName || 'Auronix Listener').slice(0, 120),
     updatedAt: serverTimestamp(),
   };
   if (user.photoURL && user.photoURL.length <= 500) {
