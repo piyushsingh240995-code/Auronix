@@ -1,12 +1,8 @@
 {
-  "projectId": "gen-lang-client-0782424591",
-  "appId": "1:745562215882:web:7663de0e7e99d4f5a9eb33",
   "apiKey": "AIzaSyAotOYJPT4kh9sIFUVintn5qz9wpWiJu3o",
-  "authDomain": "gen-lang-client-0782424591.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-ronzaimusic-688e63b3-07d0-479f-873a-584ffc87e3f9",
+  "authDomain": "https://firebaseapp.com",
+  "projectId": "gen-lang-client-0782424591",
   "storageBucket": "gen-lang-client-0782424591.firebasestorage.app",
   "messagingSenderId": "745562215882",
-  "measurementId": "",
-  "oAuthClientId": "745562215882-p0863rav58cuvs3pfpd9d362jpolbq8r.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "appId": "1:745562215882:web:7663de0e7e99d4f5a9eb33"
 }
